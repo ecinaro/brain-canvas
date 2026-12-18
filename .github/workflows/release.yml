@@ -1,0 +1,47 @@
+# Yeni sürüm: "v0.2.0" gibi bir etiket gönderilince Windows kurulum dosyası derlenir,
+# GitHub Releases'a yüklenir ve uygulamanın otomatik güncellemesi için latest.json yazılır.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Rust testleri
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Güncellemeleri imzalayan anahtar: depo ayarlarında gizli değişken olarak durur, koda yazılmaz.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "BRAIN CANVAS ${{ github.ref_name }}"
+          releaseBody: "Windows kurulum dosyası aşağıda (.exe). Kurulu uygulama yeni sürümü kendisi bulur."
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

@@ -1,0 +1,121 @@
+.canvas-wrap {
+  position: absolute;
+  inset: 0;
+}
+
+.react-flow {
+  --xy-background-color: var(--bg);
+  --xy-selection-background-color: rgba(220, 220, 230, 0.06);
+  --xy-selection-border: 1px solid rgba(220, 220, 230, 0.55);
+  --xy-node-boxshadow-selected: none;
+  background: var(--bg);
+}
+
+.react-flow__node {
+  border-radius: 0;
+}
+
+/* Krom imleç oku (seçim aracı) */
+.tool-select .react-flow__pane {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'><defs><linearGradient id='c' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='0.35' stop-color='%239a9a9a'/><stop offset='0.55' stop-color='%23e6e6e6'/><stop offset='1' stop-color='%235a5a5a'/></linearGradient></defs><path d='M3 2 L22 11 L13 13.5 L9.5 22 Z' fill='url(%23c)' stroke='%23111' stroke-width='1.1' stroke-linejoin='round'/></svg>") 3 2, default;
+}
+
+.tool-hand .react-flow__pane,
+body.space-pan .react-flow__pane,
+body.space-pan .react-flow__node {
+  cursor: grab;
+}
+
+.is-panning .react-flow__pane,
+.tool-hand .react-flow__pane:active,
+body.space-pan .react-flow__pane:active {
+  cursor: grabbing;
+}
+
+.tool-pen .react-flow__pane,
+.tool-pen .react-flow__node,
+.tool-shape .react-flow__pane,
+.tool-shape .react-flow__node,
+.tool-frame .react-flow__pane,
+.tool-frame .react-flow__node {
+  cursor: crosshair;
+}
+
+.tool-text .react-flow__pane,
+.tool-text .react-flow__node {
+  cursor: text;
+}
+
+.tool-note .react-flow__pane,
+.tool-note .react-flow__node {
+  cursor: copy;
+}
+
+.draw-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+  overflow: visible;
+}
+
+/* ---------- Boş tuval ---------- */
+.empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  animation: fade-in 600ms var(--ease-spring);
+}
+
+.empty-title {
+  font-size: 44px;
+  background: var(--chrome-edge);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.empty-sub {
+  font-size: 22px;
+  color: var(--text-2);
+}
+
+.empty-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 520px;
+  margin-top: 18px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.empty-keys span {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(140, 140, 140, 0.25);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* React Flow imzası: lisans gereği görünür kalır, sadece sade. */
+.react-flow__attribution {
+  background: transparent !important;
+  opacity: 0.35;
+}
+.react-flow__attribution a {
+  color: var(--text-3) !important;
+}

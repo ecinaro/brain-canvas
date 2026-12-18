@@ -1,0 +1,142 @@
+.prop-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 6px;
+  border-radius: 14px;
+  cursor: default;
+}
+
+.prop-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.prop-label {
+  padding: 0 6px;
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.prop-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.swatch {
+  width: 18px;
+  height: 18px;
+  margin: 0 2px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4) inset;
+  transition: transform 140ms var(--ease-spring);
+}
+
+.swatch:hover {
+  transform: scale(1.12);
+}
+
+.swatch.is-on {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #d9d9d9;
+}
+
+.swatch-none {
+  background: linear-gradient(135deg, transparent 45%, #8c8c8c 46%, #8c8c8c 54%, transparent 55%), var(--panel-solid);
+}
+
+.width-dot {
+  display: block;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+.prop-opacity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.prop-opacity input {
+  width: 72px;
+  accent-color: #c9c9cc;
+}
+
+.prop-opacity span {
+  width: 30px;
+  text-align: right;
+}
+
+/* ---------- Boya düğmesi ve renk paneli ---------- */
+.paint-btn-wrap {
+  position: relative;
+}
+
+.paint-btn {
+  gap: 6px;
+  padding: 0 8px 0 5px;
+}
+
+.paint-btn .prop-label {
+  padding: 0;
+}
+
+.paint-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 0 2.5px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.paint-pop {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+}
+
+.paint-pop.is-up {
+  top: auto;
+  bottom: calc(100% + 14px);
+}
+
+.deg-input {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.deg-input input {
+  width: 34px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  text-align: right;
+  user-select: text;
+  -moz-appearance: textfield;
+}
+
+.deg-input input::-webkit-outer-spin-button,
+.deg-input input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}

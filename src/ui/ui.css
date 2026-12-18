@@ -1,0 +1,230 @@
+/* ---------- Alt araç çubuğu ---------- */
+.toolbar-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 20;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px;
+}
+
+.tool-options {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 6px;
+  border-radius: 14px;
+  animation: rise 220ms var(--ease-spring);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.zoom-menu {
+  position: relative;
+}
+
+.zoom-btn {
+  min-width: 70px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.menu {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  right: 0;
+  min-width: 220px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 40;
+  animation: rise 200ms var(--ease-spring);
+}
+
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--hover);
+}
+
+.menu-item kbd,
+.menu-note {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.menu-note {
+  padding: 6px 10px 4px;
+  border-top: 1px solid rgba(140, 140, 140, 0.18);
+  margin-top: 4px;
+}
+
+/* ---------- Sol bar ---------- */
+.left-bar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  bottom: 14px;
+  width: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 0;
+  border-radius: 18px;
+  z-index: 20;
+}
+
+.logo {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  font-size: 20px;
+  background: var(--chrome-face);
+  color: #111;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.left-sep {
+  width: 26px;
+  height: 1px;
+  margin: 8px 0;
+  background: linear-gradient(90deg, transparent, var(--text-3), transparent);
+}
+
+.left-btn {
+  width: 42px;
+  height: 40px;
+}
+
+.left-btn:disabled {
+  opacity: 0.38;
+}
+
+/* Devre dışı tuşlarda da ipucu görünsün */
+.left-btn:disabled.has-tip:hover .tip {
+  opacity: 1;
+}
+
+.left-spacer {
+  flex: 1;
+}
+
+.settings {
+  position: relative;
+}
+
+.settings-menu {
+  bottom: 0;
+  left: calc(100% + 14px);
+  right: auto;
+  min-width: 240px;
+  padding: 10px;
+}
+
+.menu-title {
+  padding: 2px 4px 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.menu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px;
+  color: var(--text);
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+}
+
+/* ---------- Üst köşeler ---------- */
+.project-title {
+  position: absolute;
+  top: 14px;
+  left: 90px;
+  height: 48px;
+  min-width: 200px;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  font-size: 18px;
+  z-index: 20;
+}
+
+.project-title span {
+  cursor: text;
+}
+
+.project-input {
+  width: 260px;
+  font-size: 18px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.top-right {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 7px 0 14px;
+  z-index: 20;
+}
+
+.credit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.credit .tip {
+  bottom: auto;
+  top: calc(100% + 12px);
+}
+
+.top-right .is-primary .tip {
+  bottom: auto;
+  top: calc(100% + 12px);
+}

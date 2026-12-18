@@ -1,0 +1,185 @@
+{
+  "provider": "kie",
+  "label": "Kie AI",
+  "docs": "https://docs.kie.ai",
+  "models": [
+    {
+      "id": "nano-banana-3",
+      "label": "Nano Banana 3",
+      "vendor": "Google",
+      "card": "imageGen",
+      "output": "image",
+      "featured": true,
+      "model": "nano-banana-3",
+      "promptField": "prompt",
+      "promptRequired": true,
+      "images": { "mode": "list", "field": "image_input", "array": true, "max": 14 },
+      "caps": ["transparent", "edit", "reference"],
+      "params": [
+        { "key": "aspect_ratio", "label": "Oran", "type": "select", "default": "auto",
+          "options": ["auto", "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"] },
+        { "key": "resolution", "label": "Çözünürlük", "type": "select", "default": "1K", "options": ["1K", "2K", "4K", "8K"] },
+        { "key": "output_format", "label": "Format", "type": "select", "default": "auto", "options": ["auto", "png", "jpeg", "webp"] }
+      ],
+      "price": { "base": 4, "per": "image", "factors": { "resolution": { "1K": 1, "2K": 1.5, "4K": 3, "8K": 6 } } }
+    },
+    {
+      "id": "gpt-image-2-6",
+      "label": "GPT Image 2.6",
+      "vendor": "OpenAI",
+      "card": "imageGen",
+      "output": "image",
+      "featured": true,
+      "model": "gpt-image-2-6/flare-text-to-image",
+      "imageModel": "gpt-image-2-6/flare-image-to-image",
+      "promptField": "prompt",
+      "promptRequired": true,
+      "images": { "mode": "list", "field": "input_urls", "array": true, "max": 16 },
+      "caps": ["transparent", "edit", "reference", "svg", "gif"],
+      "params": [
+        { "key": "aspect_ratio", "label": "Oran", "type": "select", "default": "auto",
+          "options": ["auto", "1:1", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "16:9", "9:16", "2:1", "1:2", "21:9", "9:21", "3:1", "1:3"] },
+        { "key": "resolution", "label": "Çözünürlük", "type": "select", "default": "1K", "options": ["1K", "2K", "4K"] },
+        { "key": "quality", "label": "Kalite", "type": "select", "default": "medium", "options": ["low", "medium", "high", "xhigh", "max", "auto"] },
+        { "key": "output_format", "label": "Format", "type": "select", "default": "png", "options": ["png", "jpeg", "webp", "svg", "gif"] }
+      ],
+      "price": { "base": 12, "per": "image",
+        "factors": { "quality": { "low": 0.5, "medium": 1, "high": 2, "xhigh": 3.5, "max": 5, "auto": 1 }, "resolution": { "1K": 1, "2K": 2, "4K": 4 } } },
+      "note": "Token başına ücretlenir; tahmin yaklaşıktır."
+    },
+    {
+      "id": "seedream-5-5",
+      "label": "Seedream 5.5",
+      "vendor": "ByteDance",
+      "card": "imageGen",
+      "output": "image",
+      "featured": true,
+      "model": "seedream/5-5-text-to-image",
+      "imageModel": "seedream/5-5-image-to-image",
+      "promptField": "prompt",
+      "promptRequired": true,
+      "images": { "mode": "list", "field": "image_urls", "array": true, "max": 10 },
+      "caps": ["transparent", "edit", "reference"],
+      "params": [
+        { "key": "aspect_ratio", "label": "Oran", "type": "select", "default": "1:1",
+          "options": ["1:1", "4:3", "3:4", "16:9", "9:16", "2:3", "3:2", "21:9"] },
+        { "key": "size", "label": "Çözünürlük", "type": "select", "default": "2K", "options": ["1K", "1.5K", "2K", "3K"] },
+        { "key": "output_format", "label": "Format", "type": "select", "default": "png", "options": ["png", "jpeg"] }
+      ],
+      "price": { "base": 1.44, "per": "image", "factors": { "size": { "1K": 1, "1.5K": 1.6, "2K": 2.5, "3K": 5 } } }
+    },
+    {
+      "id": "flux-3-klein",
+      "label": "FLUX 3 Klein",
+      "vendor": "Black Forest Labs",
+      "card": "imageGen",
+      "output": "image",
+      "model": "flux-3/klein-text-to-image",
+      "promptField": "prompt",
+      "promptRequired": true,
+      "caps": ["seed"],
+      "params": [
+        { "key": "aspect_ratio", "label": "Oran", "type": "select", "default": "1:1",
+          "options": ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"] },
+        { "key": "resolution", "label": "Çözünürlük", "type": "select", "default": "1K", "options": ["1K", "2K", "4K"] },
+        { "key": "output_format", "label": "Format", "type": "select", "default": "png", "options": ["png", "jpeg", "webp"] }
+      ],
+      "price": { "base": 1.6, "per": "image", "factors": { "resolution": { "1K": 1, "2K": 2, "4K": 4 } } }
+    },
+    {
+      "id": "recraft-remove-bg",
+      "label": "Arka Plan Kaldır",
+      "vendor": "Recraft",
+      "card": "imageGen",
+      "output": "image",
+      "model": "recraft/remove-background",
+      "promptField": null,
+      "images": { "mode": "list", "field": "image", "array": false, "max": 1, "required": true },
+      "caps": ["removeBg", "transparent"],
+      "params": [],
+      "price": { "base": 1, "per": "image", "exact": true }
+    },
+    {
+      "id": "kling-4-5",
+      "label": "Kling 4.5",
+      "vendor": "Kling",
+      "card": "videoGen",
+      "output": "video",
+      "featured": true,
+      "model": "kling-4.5-preview/text-to-video",
+      "imageModel": "kling-4.5-preview/image-to-video",
+      "promptField": "prompt",
+      "images": { "mode": "frames", "field": "first_frame_url", "lastField": "last_frame_url", "max": 2 },
+      "caps": ["frames"],
+      "params": [
+        { "key": "resolution", "label": "Çözünürlük", "type": "select", "default": "1080p", "options": ["480p", "1080p"] },
+        { "key": "duration", "label": "Süre (sn)", "type": "number", "default": 5, "min": 3, "max": 45, "step": 1 },
+        { "key": "aspect_ratio", "label": "Oran", "type": "select", "default": "auto",
+          "options": ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"], "onlyWith": "noImage" }
+      ],
+      "price": { "base": 8.8, "per": "second", "durationKey": "duration", "exact": true,
+        "factors": { "resolution": { "480p": 1, "1080p": 4.0227 } } }
+    },
+    {
+      "id": "seedance-2-5",
+      "label": "Seedance 2.5",
+      "vendor": "ByteDance",
+      "card": "videoGen",
+      "output": "video",
+      "featured": true,
+      "model": "bytedance/seedance-2-5",
+      "promptField": "prompt",
+      "images": { "mode": "frames", "field": "first_frame_url", "lastField": "last_frame_url", "refField": "reference_image_urls", "max": 30 },
+      "caps": ["frames", "reference", "audio", "draft"],
+      "params": [
+        { "key": "resolution", "label": "Çözünürlük", "type": "select", "default": "720p", "options": ["480p", "720p", "1080p", "4k"] },
+        { "key": "aspect_ratio", "label": "Oran", "type": "select", "default": "adaptive",
+          "options": ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"] },
+        { "key": "duration", "label": "Süre (sn)", "type": "number", "default": 5, "min": 4, "max": 30, "step": 1 },
+        { "key": "generate_audio", "label": "Ses", "type": "toggle", "default": true },
+        { "key": "draft", "label": "Taslak", "type": "toggle", "default": false }
+      ],
+      "price": { "base": 17, "per": "second", "durationKey": "duration",
+        "factors": { "resolution": { "480p": 1, "720p": 2, "1080p": 4.5, "4k": 10 }, "draft": { "true": 0.5, "false": 1 } } }
+    },
+    {
+      "id": "wan-3-0",
+      "label": "Wan 3.0",
+      "vendor": "Alibaba",
+      "card": "videoGen",
+      "output": "video",
+      "model": "wan/3-0-video",
+      "promptField": "prompt",
+      "images": { "mode": "frames", "field": "first_frame_url", "lastField": "last_frame_url", "refField": "reference_image_urls", "max": 10 },
+      "caps": ["frames", "reference", "audio", "seed"],
+      "params": [
+        { "key": "resolution", "label": "Çözünürlük", "type": "select", "default": "1080P", "options": ["480P", "720P", "1080P"] },
+        { "key": "aspect_ratio", "label": "Oran", "type": "select", "default": "adaptive",
+          "options": ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"] },
+        { "key": "duration", "label": "Süre (sn)", "type": "number", "default": 5, "min": 2, "max": 30, "step": 1 },
+        { "key": "audio", "label": "Ses", "type": "toggle", "default": true }
+      ],
+      "price": { "base": 8, "per": "second", "durationKey": "duration",
+        "factors": { "resolution": { "480P": 1, "720P": 1.5, "1080P": 2.5 } } }
+    },
+    {
+      "id": "elevenlabs-v4",
+      "label": "ElevenLabs v4",
+      "vendor": "ElevenLabs",
+      "card": "voiceGen",
+      "output": "audio",
+      "featured": true,
+      "model": "elevenlabs/text-to-speech-v4",
+      "promptField": "text",
+      "promptRequired": true,
+      "caps": [],
+      "params": [
+        { "key": "voice", "label": "Ses", "type": "select", "default": "Liam",
+          "options": ["Liam", "Sarah", "Brian", "Alice", "Daniel", "Matilda", "George", "Jessica", "Callum", "Lily", "Eric", "Laura", "Chris", "Charlie", "River", "Roger", "Will", "Bill", "Harry", "Adam"] },
+        { "key": "stability", "label": "Denge", "type": "number", "default": 0.5, "min": 0, "max": 1, "step": 0.05 },
+        { "key": "similarity_boost", "label": "Benzerlik", "type": "number", "default": 0.75, "min": 0, "max": 1, "step": 0.05 }
+      ],
+      "price": { "base": 5.6, "per": "1kchar" }
+    }
+  ]
+}

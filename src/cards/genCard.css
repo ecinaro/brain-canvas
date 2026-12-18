@@ -1,0 +1,639 @@
+/* ---------- Üretim kartı ---------- */
+.card-head-badge {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.model-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sparkle), var(--gunmetal);
+  background-size: 120px 120px, 100% 100%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: #ececef;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Önizleme esner: ayarlar iki satıra taşsa bile alt çubuk kartın içinde kalır. */
+.card-imageGen .gen-preview,
+.card-videoGen .gen-preview,
+.card-voiceGen .gen-preview {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 64px;
+}
+
+.card-imageGen .card-body,
+.card-videoGen .card-body,
+.card-voiceGen .card-body {
+  overflow: hidden;
+  padding-bottom: 4px;
+}
+
+.gen-preview .media-img,
+.gen-preview .media-video {
+  background: #050506;
+}
+
+/* Şeffaf sonuç: dama deseni zemin */
+.media-img.checker {
+  background: repeating-conic-gradient(#2a2a2e 0% 25%, #1a1a1d 0% 50%) 50% / 18px 18px;
+}
+
+.gen-audio {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+.gen-audio audio {
+  width: 100%;
+}
+
+.result-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 160ms;
+  z-index: 3;
+}
+
+.gen-preview:hover .result-actions {
+  opacity: 1;
+}
+
+.icon-mini {
+  height: 26px;
+  min-width: 26px;
+  padding: 0;
+  background: rgba(10, 10, 12, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.gen-thumbs {
+  display: flex;
+  gap: 5px;
+  margin: 8px 12px 0;
+  overflow-x: auto;
+  flex: none;
+}
+
+.gen-thumb {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(140, 140, 140, 0.3);
+  border-radius: 7px;
+  background: #0c0c0e;
+  color: var(--text-2);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.gen-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gen-thumb.is-on {
+  border-color: #f0f0f3;
+  box-shadow: 0 0 10px rgba(230, 230, 240, 0.35);
+}
+
+.gen-prompt {
+  flex: none;
+  height: 64px;
+  margin: 8px 12px 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(140, 140, 140, 0.2);
+  border-radius: 10px;
+  outline: none;
+  resize: none;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.4;
+  user-select: text;
+}
+
+[data-theme="light"] .gen-prompt {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.gen-prompt:focus {
+  border-color: rgba(220, 220, 228, 0.55);
+}
+
+.gen-prompt:disabled {
+  opacity: 0.45;
+}
+
+.gen-params {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 12px 0;
+  flex: none;
+}
+
+.gen-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid rgba(140, 140, 140, 0.28);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.gen-chip.is-on {
+  border-color: rgba(240, 240, 245, 0.85);
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gen-chip span {
+  color: var(--text-3);
+}
+
+.gen-select select,
+.gen-num input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gen-select select option {
+  background: #161619;
+  color: #f2f2f2;
+}
+
+.gen-num input {
+  width: 38px;
+  user-select: text;
+}
+
+.gen-foot {
+  gap: 8px;
+  height: 42px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.gen-count {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  border: 1px solid rgba(140, 140, 140, 0.28);
+  border-radius: 8px;
+}
+
+.gen-count button {
+  width: 22px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.gen-count span {
+  min-width: 14px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gen-cost {
+  margin-left: auto;
+}
+
+.gen-run {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.gen-inputs {
+  padding: 0 12px 8px;
+  margin-top: -6px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  flex: none;
+}
+
+.gen-error {
+  position: absolute;
+  inset: auto 8px 8px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(10, 10, 12, 0.85);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+  color: var(--text);
+  font-size: 11.5px;
+  z-index: 3;
+}
+
+.gen-error span {
+  flex: 1;
+}
+
+/* ---------- Üretim sürerken: yanardöner kenar + adımlar ---------- */
+@property --spin {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.card.is-running {
+  background:
+    linear-gradient(180deg, #1a1a1d, #111113) padding-box,
+    conic-gradient(from var(--spin), #e8f4ff, #9fe3d8, #d9c3ff, #ffd1e8, #c8f0ff, #ffffff, #e8f4ff) border-box;
+  border-width: 1.5px;
+  animation: spin-border 2.4s linear infinite;
+  box-shadow: 0 0 26px rgba(200, 220, 255, 0.22), 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes spin-border {
+  to {
+    --spin: 360deg;
+  }
+}
+
+.gen-run-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-bottom: 12px;
+  background: #050506;
+  z-index: 2;
+  overflow: hidden;
+}
+
+/* ---------- Krom sahne: sıvı krom küre + yörünge + akan ışık ---------- */
+.chrome-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cs-blob {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(28px);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+}
+
+.cs-blob-a {
+  left: -15%;
+  top: -25%;
+  background: radial-gradient(circle, rgba(236, 238, 245, 0.7), transparent 65%);
+  animation: drift-a 9s ease-in-out infinite alternate;
+}
+
+.cs-blob-b {
+  right: -20%;
+  top: 5%;
+  background: radial-gradient(circle, rgba(159, 227, 216, 0.55), transparent 65%);
+  animation: drift-b 11s ease-in-out infinite alternate;
+}
+
+.cs-blob-c {
+  left: 20%;
+  bottom: -40%;
+  background: radial-gradient(circle, rgba(217, 195, 255, 0.55), transparent 65%);
+  animation: drift-c 13s ease-in-out infinite alternate;
+}
+
+@keyframes drift-a {
+  to {
+    transform: translate(30%, 20%) scale(1.15);
+  }
+}
+@keyframes drift-b {
+  to {
+    transform: translate(-35%, 25%) scale(0.9);
+  }
+}
+@keyframes drift-c {
+  to {
+    transform: translate(-20%, -30%) scale(1.2);
+  }
+}
+
+.cs-grain {
+  position: absolute;
+  inset: 0;
+  background-image: var(--sparkle), var(--grain);
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+
+.cs-stage {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 0;
+  height: 0;
+  perspective: 600px;
+}
+
+/* Sıvı krom küre: koyu ufuk çizgisi + parlak alt yansıma, tıpkı krom top fotoğrafları gibi */
+.cs-orb {
+  position: absolute;
+  left: -32px;
+  top: -32px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, #ffffff 0%, #f4f4f7 7%, rgba(255, 255, 255, 0) 22%),
+    linear-gradient(180deg, #fdfdff 0%, #c9cad2 22%, #6c6d76 44%, #121215 52%, #2e2f36 60%, #a9abb6 80%, #f2f3f7 100%);
+  box-shadow:
+    inset 0 -6px 12px rgba(255, 255, 255, 0.35),
+    inset 0 4px 10px rgba(0, 0, 0, 0.35),
+    0 10px 30px rgba(0, 0, 0, 0.7),
+    0 0 40px rgba(210, 225, 255, 0.18);
+  overflow: hidden;
+  z-index: 2;
+  animation: orb-breathe 3.2s ease-in-out infinite;
+}
+
+@keyframes orb-breathe {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+/* Küreye vuran ortam: yanardöner yansıma yavaşça döner */
+.cs-env {
+  position: absolute;
+  inset: -20%;
+  background: conic-gradient(from 0deg, #e8f4ff, #9fe3d8, #d9c3ff, #ffd1e8, #ffffff, #c8f0ff, #e8f4ff);
+  mix-blend-mode: overlay;
+  opacity: 0.75;
+  animation: spin 5s linear infinite;
+}
+
+.cs-spec {
+  position: absolute;
+  left: 18%;
+  top: 12%;
+  width: 34%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+  transform: rotate(-24deg);
+}
+
+/* Eğik yörünge */
+.cs-ring {
+  position: absolute;
+  left: -64px;
+  top: -64px;
+  width: 128px;
+  height: 128px;
+  transform: rotateX(74deg) rotateY(-12deg);
+  transform-style: preserve-3d;
+}
+
+.cs-ring-back {
+  z-index: 1;
+}
+
+.cs-ring-front {
+  z-index: 3;
+  clip-path: inset(50% -20% -20% -20%);
+}
+
+.cs-ring-spin {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  background: conic-gradient(from 0deg, #ffffff, #6d6d73, #e9e9ee, #3c3c42, #ffffff) border-box;
+  -webkit-mask:
+    linear-gradient(#000 0 0) padding-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: spin 4.2s linear infinite;
+}
+
+.cs-star {
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  margin-left: -8px;
+  /* Yıldız yörüngeyle döner ama kameraya dönük kalır */
+  transform: rotateX(-74deg);
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.8));
+}
+
+.run-label {
+  position: relative;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  background: linear-gradient(100deg, #8c8c92 0%, #ffffff 35%, #c9c9cf 50%, #ffffff 65%, #8c8c92 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: label-shine 2.6s linear infinite;
+}
+
+@keyframes label-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+.run-steps {
+  position: relative;
+  display: flex;
+  gap: 4px;
+}
+
+.run-dot {
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(140, 140, 140, 0.25);
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.run-dot.is-done {
+  color: var(--text-2);
+  border-color: rgba(200, 200, 210, 0.45);
+}
+
+.run-dot.is-now {
+  color: #111;
+  background: var(--chrome-face);
+  border-color: transparent;
+}
+
+.run-meta {
+  position: relative;
+  color: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Model menüsü ---------- */
+.model-menu {
+  position: fixed;
+  width: 290px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 16px;
+  z-index: 80;
+  animation: rise 180ms var(--ease-spring);
+}
+
+.model-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  gap: 2px 8px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.model-item:hover,
+.model-item.is-on {
+  background: var(--hover);
+}
+
+.model-item.is-on {
+  box-shadow: inset 2px 0 0 #e6e6ea;
+}
+
+.model-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.model-name em {
+  margin-left: 6px;
+  color: var(--text-3);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.model-price {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.model-caps {
+  display: flex;
+  gap: 4px;
+}
+
+.model-caps i {
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(140, 140, 140, 0.25);
+  color: var(--text-3);
+  font-size: 9.5px;
+  font-style: normal;
+}
+
+/* ---------- Künye ---------- */
+.kunye {
+  position: fixed;
+  width: 320px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 14px;
+  z-index: 90;
+  animation: rise 180ms var(--ease-spring);
+  user-select: text;
+}
+
+.kunye-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.kunye-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid rgba(140, 140, 140, 0.14);
+  font-size: 11.5px;
+}
+
+.kunye-row span {
+  color: var(--text-3);
+}
+
+.kunye-row b {
+  font-weight: 400;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.kunye-row.is-long b {
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}

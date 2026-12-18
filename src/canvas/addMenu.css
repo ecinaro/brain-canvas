@@ -1,0 +1,113 @@
+.add-menu {
+  position: fixed;
+  width: 256px;
+  max-height: 420px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border-radius: 16px;
+  z-index: 70;
+  animation: rise 180ms var(--ease-spring);
+}
+
+.add-title {
+  padding: 2px 6px 8px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.add-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+  color: var(--text-3);
+}
+
+[data-theme="light"] .add-search {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.add-search input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  user-select: text;
+}
+
+.add-list {
+  margin-top: 6px;
+  overflow-y: auto;
+}
+
+.add-group {
+  padding: 10px 8px 4px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.add-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-item.is-active {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.add-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.add-icon {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--sparkle), var(--gunmetal);
+  background-size: 120px 120px, 100% 100%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.add-icon svg {
+  stroke: url(#bc-chrome-icon);
+}
+
+.add-hint {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.add-empty {
+  padding: 16px;
+  color: var(--text-3);
+  text-align: center;
+  font-size: 15px;
+}

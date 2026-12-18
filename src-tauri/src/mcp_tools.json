@@ -1,0 +1,193 @@
+[
+  {
+    "name": "tuval_oku",
+    "description": "Açık projenin tuvalini okur: kartlar (id, tür, başlık, konum, boyut, metin/prompt, model, ayarlar, medya ve üretim sonuçları), kablolar ve seçili kartlar. Bir işe başlamadan önce çağır. Reads the open canvas.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sadece_secili": { "type": "boolean", "description": "true ise sadece kullanıcının seçtiği kartlar döner" }
+      }
+    }
+  },
+  {
+    "name": "modeller",
+    "description": "Üretim kartlarında kullanılabilen modelleri listeler: id, ad, tür (image/video/audio), ayarlar ve tahmini kredi. kart_ekle ve duzenle'de model id'si buradan alınır.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tur": { "type": "string", "enum": ["image", "video", "audio"], "description": "Sadece bu türdeki modeller" }
+      }
+    }
+  },
+  {
+    "name": "kart_ekle",
+    "description": "Tuvale yeni kart ekler ve id'sini döner. Türler: prompt (metin), imageGen (görsel üretim), videoGen (video üretim), voiceGen (seslendirme), image/video/audio (dosyadan medya; 'medya' alanına dosya yolu ver), table, llm. 'kaynaklar' verilirse bu kartların çıkışları yeni karta kabloyla bağlanır (ör. prompt kartı → imageGen). Konum verilmezse kaynakların sağına ya da görünen alanın ortasına yerleşir.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tur": { "type": "string", "enum": ["prompt", "imageGen", "videoGen", "voiceGen", "image", "video", "audio", "table", "llm"] },
+        "metin": { "type": "string", "description": "Prompt kartında metin; üretim kartında kartın kendi prompt'u" },
+        "baslik": { "type": "string" },
+        "model": { "type": "string", "description": "Üretim kartı için model id'si (modeller aracından)" },
+        "ayarlar": { "type": "object", "description": "Model ayarları, ör. {\"aspect_ratio\":\"16:9\"}" },
+        "adet": { "type": "integer", "minimum": 1, "maximum": 8, "description": "Üretim kartında kaç sonuç üretilecek" },
+        "seffaf": { "type": "boolean", "description": "Görsel üretiminde şeffaf arka plan" },
+        "medya": { "type": "string", "description": "image/video/audio kartı için diskteki dosyanın tam yolu ya da http(s) bağlantısı; dosya projenin Kütüphane klasörüne kopyalanır" },
+        "kaynaklar": { "type": "array", "items": { "type": "string" }, "description": "Yeni karta bağlanacak kart id'leri" },
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      },
+      "required": ["tur"]
+    }
+  },
+  {
+    "name": "duzenle",
+    "description": "Bir kartın metnini, başlığını, modelini, ayarlarını, adedini ya da şeffaflığını değiştirir. Verilmeyen alanlar aynı kalır.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "metin": { "type": "string" },
+        "baslik": { "type": "string" },
+        "model": { "type": "string" },
+        "ayarlar": { "type": "object" },
+        "adet": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "seffaf": { "type": "boolean" }
+      },
+      "required": ["id"]
+    }
+  },
+  {
+    "name": "bagla",
+    "description": "İki kartı kabloyla bağlar (kaynağın çıkışı → hedefin girişi). Veri türü (metin/görsel/video/ses) kendiliğinden seçilir.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kaynak": { "type": "string" },
+        "hedef": { "type": "string" }
+      },
+      "required": ["kaynak", "hedef"]
+    }
+  },
+  {
+    "name": "tasi",
+    "description": "Kartları taşır: ya tek kartı x,y konumuna, ya da 'idler' listesini dx,dy kadar.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "idler": { "type": "array", "items": { "type": "string" } },
+        "dx": { "type": "number" },
+        "dy": { "type": "number" }
+      }
+    }
+  },
+  {
+    "name": "kopyala",
+    "description": "Kartları kopyalar (çoğaltır) ve yeni id'leri döner. Orijinal korunur.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idler": { "type": "array", "items": { "type": "string" } },
+        "dx": { "type": "number", "description": "Kopyanın yatay kayması (varsayılan 40)" },
+        "dy": { "type": "number" }
+      },
+      "required": ["idler"]
+    }
+  },
+  {
+    "name": "sil",
+    "description": "Kartları siler. Kullanıcı tuvalde onaylar; onaylamazsa hiçbir şey silinmez. Geri al (Ctrl+Z) ile geri gelir.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "idler": { "type": "array", "items": { "type": "string" } } },
+      "required": ["idler"]
+    }
+  },
+  {
+    "name": "uret",
+    "description": "Üretim kartlarını çalıştırır (kredi harcar). Kullanıcı tuvalde tek bir onay kartıyla onaylar. 'bekle' true ise üretim bitene kadar bekler ve çıkan dosyaları döner.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idler": { "type": "array", "items": { "type": "string" } },
+        "bekle": { "type": "boolean" }
+      },
+      "required": ["idler"]
+    }
+  },
+  {
+    "name": "maliyet_tahmini",
+    "description": "Üretim kartlarının şu anki ayarlarıyla tahmini kredi ve dolar maliyetini döner. Kredi harcamaz.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "idler": { "type": "array", "items": { "type": "string" } } },
+      "required": ["idler"]
+    }
+  },
+  {
+    "name": "is_durumu",
+    "description": "Çalışan ve bekleyen üretim işlerini ve kalan Kie AI kredisini döner.",
+    "inputSchema": { "type": "object", "properties": {} }
+  },
+  {
+    "name": "disa_aktar",
+    "description": "Bir kartın medyasını (ya da seçili üretim sonucunu) diske kaydeder. Uzantı farklıysa dönüştürülür: png, jpg, webp, mp4, webm, gif, mp3, wav.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "hedef": { "type": "string", "description": "Kaydedilecek dosyanın tam yolu, uzantısıyla" }
+      },
+      "required": ["id", "hedef"]
+    }
+  },
+  {
+    "name": "prompt_kaydet",
+    "description": "Bir prompt'u kütüphaneye kaydeder (tüm projelerde ortak). Metinde {degisken} kullanılabilir.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ad": { "type": "string" },
+        "metin": { "type": "string" },
+        "etiketler": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["ad", "metin"]
+    }
+  },
+  {
+    "name": "prompt_bul",
+    "description": "Kayıtlı prompt'larda ada, metne ya da etikete göre arar. Sorgu boşsa hepsini döner.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "sorgu": { "type": "string" } }
+    }
+  },
+  {
+    "name": "sablon_kaydet",
+    "description": "Verilen kartları (aralarındaki kablolarla) şablon olarak kaydeder. Metinlerdeki {degisken} alanları şablon açılırken doldurulur.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ad": { "type": "string" },
+        "idler": { "type": "array", "items": { "type": "string" }, "description": "Boşsa seçili kartlar" }
+      },
+      "required": ["ad"]
+    }
+  },
+  {
+    "name": "sablon_ac",
+    "description": "Kayıtlı şablonu tuvale yerleştirir ve yeni kart id'lerini döner. Ad verilmezse şablon listesini döner.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ad": { "type": "string" },
+        "degiskenler": { "type": "object", "description": "{degisken} alanlarının değerleri" },
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    }
+  }
+]
