@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -31,6 +32,8 @@ pub struct McpConfig {
 pub struct Bridge {
     pending: Mutex<HashMap<String, mpsc::Sender<Result<Value, String>>>>,
     pub info: Mutex<Option<McpConfig>>,
+    /// Arayüz araç çağrılarını dinlemeye başladı mı (proje açık)
+    pub ready: AtomicBool,
 }
 
 pub fn tools() -> Value {
@@ -140,6 +143,10 @@ fn handle(app: AppHandle, mut req: tiny_http::Request, token: &str) {
         };
     }
 
+    if path == "/api/saglik" {
+        let ready = app.state::<Bridge>().ready.load(Ordering::SeqCst);
+        return respond(req, 200, Some(json!({"hazir": ready, "surum": env!("CARGO_PKG_VERSION")})));
+    }
     if path == "/api/araclar" || path == "/api/tools" {
         return respond(req, 200, Some(tools()));
     }
@@ -170,7 +177,7 @@ fn rpc(app: &AppHandle, msg: Value, source: &str) -> Option<Value> {
                 "protocolVersion": version,
                 "capabilities": {"tools": {"listChanged": false}},
                 "serverInfo": {"name": "brain-canvas", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "BRAIN CANVAS tuvali. Önce tuval_oku ile tuvale bak. Kart ekle, bağla, düzenle; kredi harcayan üretimler (uret) ve silme kullanıcı onayıyla çalışır. Model id'lerini modeller aracından al."
+                "instructions": "BRAIN CANVAS tuvali. Önce tuval_oku ile tuvale bak. Kart ekle, bağla, düzenle; kredi harcayan üretimler (uret) ve silme kullanıcı onayıyla çalışır. Model id'lerini modeller aracından al. Tek adımda üretim için hizli_uret kullan: günün projesini açar, o an bağlı en ucuz sağlayıcıyı seçer. Fiyat sorusu için en_ucuz."
             })
         }
         "ping" => json!({}),
@@ -200,6 +207,15 @@ pub fn call(app: &AppHandle, tool: &str, args: Value, source: &str) -> Result<Va
         return Err(format!("Bilinmeyen araç: {tool}"));
     }
     let bridge = app.state::<Bridge>();
+    // Uygulama yeni açılıyorsa arayüzü bekle; dinleyen yokken yollanan çağrı kaybolur.
+    let mut waited = 0;
+    while !bridge.ready.load(Ordering::SeqCst) {
+        if waited >= 45 {
+            return Err("Tuval henüz hazır değil. BRAIN CANVAS penceresinde veri klasörü seçili mi?".into());
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        waited += 1;
+    }
     let id = uuid::Uuid::new_v4().to_string();
     let (tx, rx) = mpsc::channel();
     bridge.pending.lock().unwrap().insert(id.clone(), tx);

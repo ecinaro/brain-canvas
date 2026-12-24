@@ -1,0 +1,143 @@
+{
+  "provider": "segmind",
+  "label": "Segmind",
+  "docs": "https://docs.segmind.com/llms.txt",
+  "topup": "https://platform.segmind.com/billing",
+  "protocol": {
+    "key_env": "SEGMIND_API_KEY",
+    "base": "https://api.segmind.com",
+    "unit_usd": 1,
+    "auth_header": "x-api-key",
+    "auth": "",
+    "submit": {
+      "path": "/v2/{model}",
+      "body": "flat",
+      "id": "/request_id"
+    },
+    "status": {
+      "path": "/v2/requests/{id}/status",
+      "state": "/status",
+      "done": [ "COMPLETED" ],
+      "fail": [ "FAILED" ],
+      "running": [ "PROCESSING" ],
+      "error": "/error",
+      "result_url": "/response_url",
+      "outputs": [ "/images/*/url", "/video/url", "/output" ],
+      "cost": "/metrics/cost",
+      "seconds": "/metrics/inference_time"
+    },
+    "upload": { "kind": "dataurl", "url": "https://workflows-api.segmind.com/upload-asset", "field": "data_urls", "out": "/file_urls/0" },
+    "balance": { "path": "/v1/get-user-credits", "value": "/credits" }
+  },
+  "models": [],
+  "offers": {
+    "nano-banana-3": {
+      "model": "nano-banana-3",
+      "images": { "mode": "list", "field": "image_urls", "array": true, "max": 14 },
+      "noTransparent": true,
+      "fixed": { "response_modalities": "IMAGE" },
+      "map": {
+        "resolution": { "key": "output_resolution" },
+        "output_format": {
+          "values": { "auto": null, "jpeg": "jpg" },
+          "only": [ "auto", "png", "jpeg" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "resolution" ],
+        "usd": { "1K": 0.0356, "2K": 0.0533, "4K": 0.12, "8K": 0.36 },
+        "checked": "2026-12-23"
+      }
+    },
+    "seedream-5-5": {
+      "model": "seedream-5.5",
+      "images": { "mode": "list", "field": "reference_images", "array": true, "max": 10 },
+      "map": {
+        "size": {
+          "only": [ "1K", "1.5K", "2K" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "size" ],
+        "usd": { "1K": 0.021164, "1.5K": 0.021164, "2K": 0.037037 },
+        "perInputImage": 0.0084656,
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "flux-3-klein": {
+      "model": "flux-3-klein-text-to-image",
+      "map": {
+        "resolution": {
+          "key": "resolution",
+          "values": { "1K": "1k", "2K": "2k", "4K": "4k" },
+          "only": [ "1K", "2K", "4K" ]
+        },
+        "output_format": {
+          "only": [ "png", "jpeg" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "resolution" ],
+        "usd": { "1K": 0.01287, "2K": 0.02002, "4K": 0.05148 },
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "kling-4-5": {
+      "model": "kling-4.5-preview-text-to-video",
+      "imageModel": "kling-4.5-preview-image-to-video",
+      "images": { "mode": "frames", "field": "first_frame_image", "lastField": "last_frame_image", "max": 2 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "auto": "adaptive" }
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.0825, "1080p": 0.3075 },
+        "durationKey": "duration",
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "seedance-2-5": {
+      "model": "seedance-2.5",
+      "promptRequired": true,
+      "images": { "mode": "frames", "field": "first_frame_url", "lastField": "last_frame_url", "refField": "reference_images", "max": 30 },
+      "map": {
+        "resolution": {
+          "only": [ "480p", "720p", "1080p" ]
+        },
+        "draft": {
+          "values": { "false": null },
+          "only": [ false ]
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.1082, "720p": 0.2433, "1080p": 0.5985 },
+        "durationKey": "duration",
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "wan-3-0": {
+      "model": "wan3.0-video",
+      "promptRequired": true,
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480P": 0.0526315, "720P": 0.105263, "1080P": 0.210526 },
+        "durationKey": "duration",
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    }
+  }
+}

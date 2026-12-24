@@ -1,12 +1,13 @@
 [package]
 name = "brain-canvas"
-version = "0.1.0"
+version = "0.2.6"
 description = "BRAIN CANVAS"
 authors = ["BRAIN CANVAS"]
 license = ""
 repository = "https://github.com/ecinaro/brain-canvas"
 edition = "2024"
 rust-version = "1.92"
+default-run = "brain-canvas"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -28,7 +29,7 @@ chrono = "0.4.46"
 tauri-plugin-dialog = "2.8.4"
 uuid = { version = "1.29.3", features = ["v4"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "multipart", "rustls"] }
-tokio = { version = "1.54.2", features = ["sync", "time"] }
+tokio = { version = "1.54.2", features = ["sync", "time", "macros", "rt"] }
 tiny_http = "0.12"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 tauri-plugin-deep-link = "2"

@@ -1,0 +1,60 @@
+{
+  "provider": "elevenlabs",
+  "label": "ElevenLabs",
+  "docs": "https://elevenlabs.io/docs",
+  "topup": "https://elevenlabs.io/app/subscription",
+  "note": "Ses değiştirme ve çeviri için. CLI'ında giriş yaptıysan anahtar gerekmez.",
+  "protocol": {
+    "key_env": "ELEVENLABS_API_KEY",
+    "base": "https://api.elevenlabs.io",
+    "unit_usd": 1,
+    "auth_header": "xi-api-key",
+    "auth": "",
+    "submit": { "path": "/", "body": "flat", "id": "/id" },
+    "status": { "path": "/" }
+  },
+  "models": [
+    {
+      "id": "eleven-ses-degistir",
+      "label": "ElevenLabs Ses Değiştir",
+      "vendor": "ElevenLabs",
+      "card": "changeVoice",
+      "output": "audio",
+      "featured": true,
+      "model": "sts",
+      "promptField": null,
+      "audio": { "field": "audio", "max": 1, "required": true },
+      "caps": [],
+      "params": [
+        { "key": "voice", "label": "Ses", "type": "voice", "default": "" },
+        { "key": "remove_background_noise", "label": "Gürültüyü sil", "type": "toggle", "default": false }
+      ],
+      "price": { "per": "quota", "by": [], "usd": {}, "exact": true }
+    },
+    {
+      "id": "eleven-dublaj",
+      "label": "ElevenLabs Dublaj",
+      "vendor": "ElevenLabs",
+      "card": "translate",
+      "output": "audio",
+      "featured": true,
+      "model": "dubbing",
+      "promptField": null,
+      "audio": { "field": "audio", "max": 1, "required": true },
+      "caps": [],
+      "params": [
+        {
+          "key": "target_lang", "label": "Dile", "type": "select", "default": "en",
+          "options": ["en", "tr", "de", "fr", "es", "it", "pt", "ar", "ru", "ja", "ko", "zh", "hi", "nl", "pl", "sv", "id", "uk", "el", "ro"],
+          "names": { "en": "İngilizce", "tr": "Türkçe", "de": "Almanca", "fr": "Fransızca", "es": "İspanyolca", "it": "İtalyanca", "pt": "Portekizce", "ar": "Arapça", "ru": "Rusça", "ja": "Japonca", "ko": "Korece", "zh": "Çince", "hi": "Hintçe", "nl": "Felemenkçe", "pl": "Lehçe", "sv": "İsveççe", "id": "Endonezce", "uk": "Ukraynaca", "el": "Yunanca", "ro": "Romence" }
+        },
+        {
+          "key": "source_lang", "label": "Dilden", "type": "select", "default": "auto",
+          "options": ["auto", "tr", "en", "de", "fr", "es", "it", "pt", "ar", "ru", "ja", "ko", "zh"],
+          "names": { "auto": "Kendin anla", "tr": "Türkçe", "en": "İngilizce", "de": "Almanca", "fr": "Fransızca", "es": "İspanyolca", "it": "İtalyanca", "pt": "Portekizce", "ar": "Arapça", "ru": "Rusça", "ja": "Japonca", "ko": "Korece", "zh": "Çince" }
+        }
+      ],
+      "price": { "per": "quota", "by": [], "usd": {}, "exact": true }
+    }
+  ]
+}

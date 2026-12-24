@@ -2,7 +2,7 @@ import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { pickFolder } from "../lib/backend";
 import { chooseDataDir, useSession } from "../store/session";
-import { ChromeStar } from "./ChromeDefs";
+import { BrandLogo } from "./ChromeDefs";
 
 /** İlk açılış: veri klasörü seçimi. Uygulama bulut klasörü bulursa onu önerir. */
 export function FirstRun() {
@@ -14,7 +14,7 @@ export function FirstRun() {
   return (
     <div className="overlay">
       <div className="first-run chrome-panel">
-        <ChromeStar size={40} />
+        <BrandLogo size={96} />
         <div className="title-font chrome-text first-title">BRAIN CANVAS</div>
         <div className="serif-font first-sub">Projelerin ve ürettiklerin nerede dursun?</div>
         <p className="first-note">

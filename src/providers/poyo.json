@@ -1,0 +1,203 @@
+{
+  "provider": "poyo",
+  "label": "PoYo AI",
+  "docs": "https://docs.poyo.ai/llms.txt",
+  "topup": "https://poyo.ai/dashboard/billing",
+  "protocol": {
+    "key_env": "POYO_API_KEY",
+    "base": "https://api.poyo.ai",
+    "unit_usd": 0.005,
+    "ok": { "path": "/code", "value": 200 },
+    "submit": { "path": "/api/generate/submit", "body": "wrapped", "id": "/data/task_id" },
+    "status": {
+      "path": "/api/generate/status/{id}",
+      "state": "/data/status",
+      "done": [ "finished" ],
+      "fail": [ "failed" ],
+      "running": [ "running" ],
+      "error": "/data/error_message",
+      "outputs": [ "/data/files/*/file_url" ],
+      "cost": "/data/credits_amount",
+      "progress": "/data/progress"
+    },
+    "upload": { "kind": "multipart", "url": "https://api.poyo.ai/api/common/upload/stream", "file": "file", "name": "file_name", "out": "/data/file_url" },
+    "balance": { "path": "/api/user/balance", "value": "/data/credits_amount" }
+  },
+  "models": [],
+  "offers": {
+    "nano-banana-3": {
+      "model": "nano-banana-3",
+      "images": { "mode": "list", "field": "image_urls", "array": true, "max": 14 },
+      "map": {
+        "aspect_ratio": { "key": "size" },
+        "output_format": {
+          "values": { "auto": null },
+          "only": [ "auto", "png", "jpeg" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "resolution" ],
+        "usd": { "1K": 0.02, "2K": 0.03, "4K": 0.045, "8K": 0.09 },
+        "live": {
+          "1K": "poyo:nano-banana-3:Generation & edit · 1K",
+          "2K": "poyo:nano-banana-3:Generation & edit · 2K",
+          "4K": "poyo:nano-banana-3:Generation & edit · 4K",
+          "8K": "poyo:nano-banana-3:Generation & edit · 8K"
+        },
+        "exact": true
+      }
+    },
+    "gpt-image-2-6": {
+      "model": "gpt-image-2.6-flare",
+      "images": { "mode": "list", "field": "image_urls", "array": true, "max": 16 },
+      "map": {
+        "aspect_ratio": {
+          "key": "size",
+          "only": [ "auto", "1:1", "2:3", "3:2", "4:3", "3:4", "4:5", "5:4", "16:9", "9:16", "21:9" ]
+        },
+        "quality": {
+          "values": { "auto": "medium" }
+        },
+        "output_format": {
+          "only": [ "png", "jpeg", "webp" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "quality", "resolution" ],
+        "usd": {
+          "low|1K": 0.024,
+          "low|2K": 0.048,
+          "low|4K": 0.08,
+          "medium|1K": 0.04,
+          "medium|2K": 0.08,
+          "medium|4K": 0.144,
+          "high|1K": 0.048,
+          "high|2K": 0.096,
+          "high|4K": 0.168,
+          "xhigh|1K": 0.088,
+          "xhigh|2K": 0.168,
+          "xhigh|4K": 0.304,
+          "max|1K": 0.2,
+          "max|2K": 0.376,
+          "max|4K": 0.68,
+          "auto|1K": 0.04,
+          "auto|2K": 0.08,
+          "auto|4K": 0.144
+        }
+      }
+    },
+    "seedream-5-5": {
+      "model": "seedream-5.5",
+      "images": { "mode": "list", "field": "image_urls", "array": true, "max": 10 },
+      "map": {
+        "aspect_ratio": { "key": "size" },
+        "size": {
+          "key": "resolution",
+          "only": [ "1K", "1.5K", "2K" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "size" ],
+        "usd": { "1K": 0.02, "1.5K": 0.02, "2K": 0.035 },
+        "live": { "1K": "poyo:seedream-5.5:Generation & edit · 1K/1.5K", "1.5K": "poyo:seedream-5.5:Generation & edit · 1K/1.5K", "2K": "poyo:seedream-5.5:Generation & edit · 2K" },
+        "perInputImage": 0.008,
+        "exact": true
+      }
+    },
+    "flux-3-klein": {
+      "model": "flux-3-klein",
+      "map": {
+        "aspect_ratio": {
+          "key": "size",
+          "only": [ "1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "resolution" ],
+        "usd": { "1K": 0.009, "2K": 0.014, "4K": 0.036 },
+        "live": { "1K": "poyo:flux-3-klein:Text to image / Image to image · 1K", "2K": "poyo:flux-3-klein:Text to image / Image to image · 2K", "4K": "poyo:flux-3-klein:Text to image / Image to image · 4K" },
+        "exact": true
+      }
+    },
+    "kling-4-5": {
+      "model": "kling-4.5-preview",
+      "images": { "mode": "framesList", "field": "image_urls", "max": 2 },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.044, "1080p": 0.177 },
+        "live": { "480p": "poyo:kling-4.5-preview:480p", "1080p": "poyo:kling-4.5-preview:1080p · default" },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "seedance-2-5": {
+      "model": "seedance-2.5",
+      "promptRequired": true,
+      "video": { "field": "reference_video_urls", "array": true, "max": 10 }, "audio": { "field": "reference_audio_urls", "array": true, "max": 10 },
+      "images": { "mode": "framesList", "field": "image_urls", "max": 30, "refField": "reference_image_urls" },
+      "map": {
+        "aspect_ratio": {
+          "values": { "adaptive": "auto" }
+        },
+        "draft": {
+          "values": { "false": null },
+          "only": [ false ]
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.14, "720p": 0.315, "1080p": 0.57, "4k": 1.255 },
+        "live": {
+          "480p": "poyo:seedance-2.5:480p · No video input",
+          "720p": "poyo:seedance-2.5:720p · No video input",
+          "1080p": "poyo:seedance-2.5:1080p · No video input",
+          "4k": "poyo:seedance-2.5:4K · No video input"
+        },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "wan-3-0": {
+      "model": "wan3.0-text-to-video",
+      "imageModel": "wan3.0-image-to-video",
+      "refModel": "wan3.0-reference-to-video",
+      "video": { "field": "reference_video_urls", "array": true, "max": 5 }, "audio": { "field": "reference_audio_urls", "array": true, "max": 5 },
+      "images": { "mode": "framesList", "field": "image_urls", "max": 10, "refField": "reference_image_urls" },
+      "map": {
+        "resolution": {
+          "key": "resolution",
+          "values": { "480P": "480p", "720P": "720p", "1080P": "1080p" },
+          "only": [ "480P", "720P", "1080P" ]
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480P": 0.05, "720P": 0.1, "1080P": 0.2 },
+        "live": {
+          "480P": "poyo:wan3.0-text-to-video:Text to video / Image to video / Reference to video · All workflows · 480p",
+          "720P": "poyo:wan3.0-text-to-video:Text to video / Image to video / Reference to video · All workflows · 720p",
+          "1080P": "poyo:wan3.0-text-to-video:Text to video / Image to video / Reference to video · All workflows · 1080p"
+        },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "elevenlabs-v4": {
+      "model": "elevenlabs-v4-tts",
+      "price": {
+        "per": "1kchar",
+        "by": [],
+        "usd": { "*": 0.08 },
+        "live": { "*": "poyo:elevenlabs-v4-tts:Text to speech" },
+        "exact": true
+      }
+    }
+  }
+}

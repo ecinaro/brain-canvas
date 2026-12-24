@@ -415,3 +415,44 @@
   background: #fff;
   border-color: rgba(0, 0, 0, 0.15);
 }
+
+/* OpenBot: hangi botla konuşulduğu */
+.chat-bot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.chat-bot select {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(140, 140, 140, 0.3);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.chat-bot option {
+  color: #111;
+  background: #eee;
+}
+
+/* Dört bot düğmesi tek satıra sığmaz: kendi satırına iner */
+.chat-head {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+.chat-head-actions {
+  margin-left: auto;
+}
+.chat-providers {
+  order: 3;
+  width: 100%;
+}
+.chat-providers > button {
+  flex: 1;
+}

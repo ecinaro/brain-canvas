@@ -1,4 +1,5 @@
-import { ArrowUp, History, Plus, Square, Trash2, X } from "lucide-react";
+import { type ModelProvider, pickModel, useModels } from "./models";
+import { ArrowUp, History, Plus, Square, Trash2, X, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CARD_ICONS } from "../cards/CardShell";
 import { isCardKind, type CardData } from "../cards/cardTypes";
@@ -12,6 +13,10 @@ import {
   PROVIDERS,
   selectChat,
   sendMessage,
+  chatWith,
+  pickedBot,
+  refreshOpenBot,
+  setBot,
   setProvider,
   stopChat,
   toggleAgent,
@@ -245,13 +250,33 @@ function History_({ onClose }: { onClose: () => void }) {
             }}
           >
             <span>{c.title}</span>
-            <kbd>{PROVIDERS[c.provider].label}</kbd>
+            <kbd>{chatWith(c)}</kbd>
           </button>
           <button className="chat-hist-del" title="Sil" onClick={() => void deleteChat(c.id)}>
             <Trash2 size={12} />
           </button>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Hangi modelle konuşulduğu. Uygulama açıldığında hep en ucuzu seçilidir. */
+function ModelSelect({ provider, busy }: { provider: ModelProvider; busy: boolean }) {
+  const list = useModels((s) => s.lists[provider]);
+  const picked = useModels((s) => s.picked[provider]);
+  if (!list?.length) return null;
+  return (
+    <div className="chat-bot">
+      <span>Model</span>
+      <select value={picked ?? list[0].id} disabled={busy} onChange={(e) => pickModel(provider, e.target.value)}>
+        {list.map((m, i) => (
+          <option key={m.id} value={m.id}>
+            {m.label}
+            {i === 0 ? " (en ucuz)" : ""}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -263,6 +288,8 @@ export function ChatPanel() {
   const chat = useAgent((s) => s.chats.find((c) => c.id === s.currentId) ?? null);
   const busy = useAgent((s) => (s.currentId ? !!s.busy[s.currentId] : false));
   const loaded = useLibrary((s) => s.loaded);
+  const openbot = useAgent((s) => s.openbot);
+  const bot = useAgent(pickedBot);
   const [hist, setHist] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -277,6 +304,7 @@ export function ChatPanel() {
 
   if (!open) return null;
   const active: Provider = chat?.provider ?? provider;
+  const who = chat ? chatWith(chat) : active === "openbot" ? (bot?.name ?? "OpenBot") : PROVIDERS[active].label;
 
   return (
     <aside className="chat-panel chrome-panel" onKeyDown={(e) => e.stopPropagation()}>
@@ -285,7 +313,7 @@ export function ChatPanel() {
         <div className="segmented chat-providers">
           {(Object.keys(PROVIDERS) as Provider[]).map((p) => {
             const st = cli?.find((c) => c.id === p);
-            const missing = st && !st.found;
+            const missing = p === "openbot" ? openbot?.found === false : st && !st.found;
             return (
               <button
                 key={p}
@@ -295,6 +323,7 @@ export function ChatPanel() {
                 onClick={() => {
                   if (active === p) return;
                   setProvider(p);
+                  if (p === "openbot") void refreshOpenBot();
                   if (chat?.messages.length) newChat();
                 }}
               >
@@ -319,13 +348,42 @@ export function ChatPanel() {
         </div>
       </header>
 
+      {active !== "openbot" && <ModelSelect provider={active} busy={busy} />}
+      {active === "openbot" && (
+        <div className="chat-bot">
+          <span>Bot</span>
+          <select
+            value={chat?.bot?.id ?? bot?.id ?? ""}
+            disabled={busy || !openbot?.bots.length}
+            onChange={(e) => {
+              setBot(e.target.value);
+              if (chat) newChat();
+            }}
+          >
+            {/* Eski sohbetin botu artık listede olmayabilir */}
+            {chat?.bot && !openbot?.bots.some((b) => b.id === chat.bot!.id) && <option value={chat.bot.id}>{chat.bot.name}</option>}
+            {openbot?.bots.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+            {!openbot?.bots.length && !chat?.bot && <option value="">Konuşulabilen bot yok</option>}
+          </select>
+          <button className="chrome-btn prop-btn" title="Bot listesini yenile" onClick={() => void refreshOpenBot()}>
+            <RefreshCw size={12} />
+          </button>
+        </div>
+      )}
+
       <div className="chat-scroll" ref={scroller} onPointerDown={() => setHist(false)}>
         {!chat?.messages.length ? (
           <div className="chat-empty">
             <ChromeStar size={34} />
             <div className="serif-font chat-empty-title">Tuvale ne yapalım?</div>
             <div className="chat-empty-sub">
-              Kart seç, bağlam olarak eklenir. {PROVIDERS[active].cli} aboneliğinle çalışır; kredi harcayan her üretimi sen onaylarsın.
+              {active === "openbot"
+                ? (openbot?.error ?? `Mesajın OpenBot'taki ${who} botuna gider, cevabı buraya düşer. Listede olmayan bot için OpenBot'ta o botun ayarından "Local scripts" özelliğini aç.`)
+                : `Kart seç, bağlam olarak eklenir. ${PROVIDERS[active].cli} aboneliğinle çalışır; kredi harcayan her üretimi sen onaylarsın.`}
             </div>
             <div className="chat-suggest">
               {SUGGESTIONS.map((s) => (
@@ -340,7 +398,7 @@ export function ChatPanel() {
         )}
         {busy && (
           <div className="chat-thinking">
-            <span className="chrome-text">{PROVIDERS[active].label} çalışıyor</span>
+            <span className="chrome-text">{who} çalışıyor</span>
             <span className="chat-dots">
               <i />
               <i />

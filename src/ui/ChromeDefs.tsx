@@ -1,3 +1,5 @@
+import logoUrl from "../assets/logo.png";
+
 /** Uygulama genelinde kullanılan SVG krom degradeleri. İkonlar `stroke: url(#bc-chrome-icon)` ile boyanır. */
 export function ChromeDefs() {
   return (
@@ -28,7 +30,12 @@ export function ChromeDefs() {
   );
 }
 
-/** Y2K krom yıldız: logo, kredi ve boş ekranlarda. */
+/** BRAIN CANVAS logo: chrome robot head with a brain. */
+export function BrandLogo({ size = 36, className }: { size?: number; className?: string }) {
+  return <img src={logoUrl} width={size} height={size} alt="BRAIN CANVAS" draggable={false} className={`brand-logo ${className ?? ""}`} />;
+}
+
+/** Y2K krom yıldız: kredi ve boş ekranlarda. */
 export function ChromeStar({ size = 18, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={`no-chrome ${className ?? ""}`}>

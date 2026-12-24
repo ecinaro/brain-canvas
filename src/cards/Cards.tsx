@@ -8,6 +8,7 @@ import { toast } from "../ui/Toast";
 import { CardShell } from "./CardShell";
 import { type CardKind, type MediaRef } from "./cardTypes";
 import { GenCard } from "./GenCard";
+import { LlmCard } from "./LlmCard";
 import "./cards.css";
 
 export { CARD_ICONS } from "./CardShell";
@@ -366,7 +367,7 @@ export const cardNodeTypes: Record<CardKind, (p: NodeProps<CardNode>) => ReactNo
   voiceGen: GenCard,
   changeVoice: GenCard,
   translate: GenCard,
-  llm: GenCard,
+  llm: LlmCard,
   table: TableCard,
 };
 

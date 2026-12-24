@@ -1,22 +1,21 @@
-//! Üretim işleri: Kie AI'ye gönder, durumu izle, sonucu indir, kütüphaneye yaz, künyeyi kaydet.
+//! Üretim işleri: seçilen sağlayıcıya gönder, durumu izle, sonucu indir, kütüphaneye yaz, künyeyi kaydet.
 //!
 //! Akış: sırada → (girdi dosyaları yükleniyor) → gönderildi → üretiliyor → hazırlanıyor (indirme) → hazır.
 //! Her adım arayüze "job" olayıyla bildirilir. İş satırı canvas.db'de durur; uygulama kapanırsa
 //! açılışta görev numarasıyla sorgulamaya devam edilir.
 
+use crate::providers::{self, Manifest, TaskState};
 use crate::storage::{self, Asset, Kunye};
 use crate::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::Semaphore;
 
-const API: &str = "https://api.kie.ai";
-const UPLOAD_API: &str = "https://kieai.redpandaai.co/api/file-stream-upload";
 const MAX_WAIT: Duration = Duration::from_secs(45 * 60);
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -25,7 +24,7 @@ pub struct JobSpec {
     pub project_id: String,
     pub card_id: String,
     pub provider: String,
-    /// Kie AI model adı (createTask gövdesindeki "model")
+    /// Sağlayıcının model adı
     pub model: String,
     pub model_label: String,
     /// "image" | "video" | "audio"
@@ -67,7 +66,7 @@ pub struct Queue {
     pub sem: Arc<Semaphore>,
     pub limit: std::sync::Mutex<usize>,
     pub cancelled: std::sync::Mutex<std::collections::HashSet<String>>,
-    /// Aynı yerel dosya bir oturumda bir kez yüklenir.
+    /// Aynı yerel dosya bir oturumda her sağlayıcıya bir kez yüklenir.
     pub uploads: std::sync::Mutex<HashMap<String, String>>,
 }
 
@@ -82,83 +81,15 @@ impl Default for Queue {
     }
 }
 
-fn client() -> &'static reqwest::Client {
-    static C: OnceLock<reqwest::Client> = OnceLock::new();
-    C.get_or_init(|| {
-        reqwest::Client::builder()
-            .timeout(Duration::from_secs(300))
-            .build()
-            .expect("HTTP istemcisi")
-    })
+fn manifest(app: &AppHandle, provider: &str) -> Result<Manifest, String> {
+    providers::find(&app.path().app_config_dir().map_err(storage::err)?, provider)
 }
 
-/// Anahtar: önce ortam değişkeni, yoksa Windows kullanıcı ortamı (uygulama anahtar kaydından önce açıldıysa).
-pub fn api_key() -> Result<String, String> {
-    if let Ok(k) = std::env::var("KIE_API_KEY") {
-        if !k.trim().is_empty() {
-            return Ok(k.trim().to_string());
-        }
-    }
-    #[cfg(windows)]
-    {
-        use winreg::enums::HKEY_CURRENT_USER;
-        use winreg::RegKey;
-        if let Ok(env) = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Environment") {
-            if let Ok(k) = env.get_value::<String, _>("KIE_API_KEY") {
-                if !k.trim().is_empty() {
-                    return Ok(k.trim().to_string());
-                }
-            }
-        }
-    }
-    Err("Kie AI anahtarı bulunamadı (KIE_API_KEY).".into())
-}
-
-/// Kie AI hata kodlarını sade Türkçe mesaja çevirir.
-pub fn kie_error(code: i64, msg: &str) -> String {
-    let t = match code {
-        401 => "Kie AI anahtarı geçersiz ya da eksik.",
-        402 => "Kie AI kredisi yetersiz.",
-        404 => "Model ya da uç nokta bulunamadı.",
-        408 => "Üretim 10 dakikadan uzun sürdü, zaman aşımı.",
-        422 => "Girdi geçersiz",
-        429 => "Çok fazla istek; biraz sonra tekrar dene.",
-        433 => "Bu IP adresinden istek kabul edilmiyor (Kie AI IP kısıtı).",
-        455 => "Kie AI şu an bakımda.",
-        501 => "Üretim başarısız oldu.",
-        505 => "Bu özellik şu an kapalı.",
-        _ => "Kie AI hatası",
-    };
-    if msg.is_empty() { t.into() } else { format!("{t} ({msg})") }
-}
-
-/// Kie cevabını okur: HTTP 200 olsa bile "code" alanı başarıyı belirler.
-async fn kie_json(resp: reqwest::Response) -> Result<Value, String> {
-    let status = resp.status();
-    let body: Value = resp.json().await.map_err(|e| format!("Kie AI cevabı okunamadı: {e}"))?;
-    let code = body.get("code").and_then(Value::as_i64).unwrap_or(status.as_u16() as i64);
-    if code != 200 {
-        let msg = body.get("msg").and_then(Value::as_str).unwrap_or("");
-        return Err(kie_error(code, msg));
-    }
-    Ok(body)
-}
-
-pub async fn credits() -> Result<f64, String> {
-    let resp = client()
-        .get(format!("{API}/api/v1/chat/credit"))
-        .bearer_auth(api_key()?)
-        .send()
-        .await
-        .map_err(|e| format!("Kie AI'ye ulaşılamadı: {e}"))?;
-    let body = kie_json(resp).await?;
-    body.get("data").and_then(Value::as_f64).ok_or_else(|| "Bakiye okunamadı".into())
-}
-
-/// Yerel dosyayı Kie AI'nin geçici dosya alanına yükler, herkese açık adresini döner.
-async fn upload(app: &AppHandle, rel: &str) -> Result<String, String> {
+/// Yerel dosyayı sağlayıcının geçici dosya alanına yükler, herkese açık adresini döner.
+async fn upload(app: &AppHandle, m: &Manifest, rel: &str) -> Result<String, String> {
     let queue = app.state::<Queue>();
-    if let Some(u) = queue.uploads.lock().unwrap().get(rel) {
+    let cache = format!("{}|{}", m.provider, rel);
+    if let Some(u) = queue.uploads.lock().unwrap().get(&cache) {
         return Ok(u.clone());
     }
     let dir = app.state::<Store>().data_dir.lock().unwrap().clone().ok_or("Veri klasörü seçilmedi")?;
@@ -166,25 +97,10 @@ async fn upload(app: &AppHandle, rel: &str) -> Result<String, String> {
     let bytes = tokio_read(path.clone()).await?;
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("dosya").to_string();
     let mime = storage::mime_from_name(&name);
-    let part = reqwest::multipart::Part::bytes(bytes).file_name(name.clone()).mime_str(&mime).map_err(storage::err)?;
-    let form = reqwest::multipart::Form::new()
-        .part("file", part)
-        .text("uploadPath", "braincanvas")
-        .text("fileName", format!("{}-{}", uuid::Uuid::new_v4(), storage::sanitize(&name)));
-    let resp = client()
-        .post(UPLOAD_API)
-        .bearer_auth(api_key()?)
-        .multipart(form)
-        .send()
-        .await
-        .map_err(|e| format!("Dosya yüklenemedi: {e}"))?;
-    let body = kie_json(resp).await?;
-    let url = body
-        .pointer("/data/downloadUrl")
-        .and_then(Value::as_str)
-        .ok_or("Yüklenen dosyanın adresi alınamadı")?
-        .to_string();
-    queue.uploads.lock().unwrap().insert(rel.to_string(), url.clone());
+    // Dosya adı sağlayıcıya gitmez (proje adı, kişisel bilgi içerebilir): sadece rastgele ad ve uzantı.
+    let remote = format!("{}.{}", uuid::Uuid::new_v4(), storage::ext_from_mime(&mime));
+    let url = m.upload(bytes, &remote, &mime).await?;
+    queue.uploads.lock().unwrap().insert(cache, url.clone());
     Ok(url)
 }
 
@@ -198,44 +114,30 @@ async fn tokio_read(path: PathBuf) -> Result<Vec<u8>, String> {
 /// Girdideki {"$asset": yol} yer tutucularını yüklenmiş adreslerle değiştirir.
 fn resolve_assets<'a>(
     app: &'a AppHandle,
+    m: &'a Manifest,
     v: &'a mut Value,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + 'a>> {
     Box::pin(async move {
         match v {
             Value::Object(map) => {
                 if let Some(Value::String(rel)) = map.get("$asset") {
-                    let url = upload(app, &rel.clone()).await?;
+                    let url = upload(app, m, &rel.clone()).await?;
                     *v = Value::String(url);
                     return Ok(());
                 }
                 for (_, child) in map.iter_mut() {
-                    resolve_assets(app, child).await?;
+                    resolve_assets(app, m, child).await?;
                 }
             }
             Value::Array(items) => {
                 for child in items.iter_mut() {
-                    resolve_assets(app, child).await?;
+                    resolve_assets(app, m, child).await?;
                 }
             }
             _ => {}
         }
         Ok(())
     })
-}
-
-async fn create_task(model: &str, input: &Value) -> Result<String, String> {
-    let resp = client()
-        .post(format!("{API}/api/v1/jobs/createTask"))
-        .bearer_auth(api_key()?)
-        .json(&json!({ "model": model, "input": input }))
-        .send()
-        .await
-        .map_err(|e| format!("Kie AI'ye ulaşılamadı: {e}"))?;
-    let body = kie_json(resp).await?;
-    body.pointer("/data/taskId")
-        .and_then(Value::as_str)
-        .map(String::from)
-        .ok_or_else(|| "Görev numarası alınamadı".into())
 }
 
 struct Finished {
@@ -245,7 +147,7 @@ struct Finished {
 }
 
 /// Görev bitene kadar sorgular (önce 3 sn, giderek 8 sn'ye çıkar).
-async fn poll(app: &AppHandle, spec: &JobSpec, task_id: &str) -> Result<Finished, String> {
+async fn poll(app: &AppHandle, m: &Manifest, spec: &JobSpec, task_id: &str) -> Result<Finished, String> {
     let started = Instant::now();
     let mut delay = 3u64;
     let mut last_step = String::new();
@@ -253,41 +155,15 @@ async fn poll(app: &AppHandle, spec: &JobSpec, task_id: &str) -> Result<Finished
         tokio::time::sleep(Duration::from_secs(delay)).await;
         delay = (delay + 1).min(8);
         if started.elapsed() > MAX_WAIT {
-            return Err("Üretim çok uzun sürdü; görev Kie AI panelinde kontrol edilebilir.".into());
+            return Err(format!("Üretim çok uzun sürdü; görev {} panelinde kontrol edilebilir.", m.label));
         }
-        let resp = client()
-            .get(format!("{API}/api/v1/jobs/recordInfo?taskId={task_id}"))
-            .bearer_auth(api_key()?)
-            .send()
-            .await;
-        // Geçici ağ hatası: bir sonraki turda tekrar dene.
-        let Ok(resp) = resp else { continue };
-        let body = match kie_json(resp).await {
-            Ok(b) => b,
-            Err(e) if e.contains("Çok fazla istek") => continue,
-            Err(e) => return Err(e),
-        };
-        let d = &body["data"];
-        let state = d["state"].as_str().unwrap_or("");
-        match state {
-            "success" => {
-                let parsed: Value = d["resultJson"]
-                    .as_str()
-                    .and_then(|s| serde_json::from_str(s).ok())
-                    .unwrap_or_else(|| d["response"].clone());
-                let urls = parsed["resultUrls"]
-                    .as_array()
-                    .map(|a| a.iter().filter_map(|u| u.as_str().map(String::from)).collect())
-                    .unwrap_or_default();
-                return Ok(Finished { urls, credits: d["creditsConsumed"].as_f64(), seconds: d["costTime"].as_f64() });
-            }
-            "fail" => {
-                let msg = d["failMsg"].as_str().unwrap_or("");
-                return Err(if msg.is_empty() { "Üretim başarısız oldu.".into() } else { format!("Üretim başarısız: {msg}") });
-            }
-            _ => {
-                let step = if state == "generating" { "generating" } else { "waiting" };
-                let progress = d["progress"].as_f64();
+        match m.status(&spec.kind, task_id).await {
+            // Geçici ağ hatası: bir sonraki turda tekrar dene.
+            Err(providers::ReqError::Temporary(_)) => continue,
+            Err(providers::ReqError::Final(e) | providers::ReqError::BadKey(e)) | Ok(TaskState::Failed(e)) => return Err(e),
+            Ok(TaskState::Done { urls, credits, seconds }) => return Ok(Finished { urls, credits, seconds }),
+            Ok(TaskState::Running { generating, progress }) => {
+                let step = if generating { "generating" } else { "waiting" };
                 if step != last_step || progress.is_some() {
                     emit(app, spec, step, progress, None, vec![]);
                     last_step = step.into();
@@ -320,11 +196,39 @@ fn db<T>(app: &AppHandle, f: impl FnOnce(&rusqlite::Connection, &PathBuf) -> Res
     f(conn, &dir)
 }
 
-/// Sonuç adreslerini indirir, kütüphaneye yazar ve künyeyi kaydeder.
+/// Bir sonucu kütüphaneye yazar ve künyesini kaydeder.
+#[allow(clippy::too_many_arguments)]
+fn store_result(app: &AppHandle, spec: &JobSpec, task_id: &str, i: usize, mime: &str, bytes: &[u8], credits: Option<f64>, seconds: Option<f64>) -> Result<ResultAsset, String> {
+    let name = format!("{}-{}.{}", storage::sanitize(&spec.model_label), i + 1, storage::ext_from_mime(mime));
+    let kunye = Kunye {
+        job_id: spec.id.clone(),
+        provider: spec.provider.clone(),
+        model: spec.model.clone(),
+        model_label: spec.model_label.clone(),
+        prompt: spec.prompt.clone(),
+        params: spec.params.clone(),
+        seed: spec.seed.clone(),
+        aspect: spec.aspect.clone(),
+        estimate: spec.estimate,
+        credits,
+        task_id: Some(task_id.to_string()),
+        source_cards: spec.source_cards.clone(),
+        seconds,
+        created_at: chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
+    };
+    let asset = db(app, |c, d| {
+        let a = storage::store_bytes_in(c, d, &spec.project_id, &spec.model_label, &name, Some(mime), bytes, &spec.provider)?;
+        storage::save_kunye(c, &a.id, &kunye)?;
+        Ok(a)
+    })?;
+    Ok(ResultAsset { asset, kunye })
+}
+
+/// Sonuç adreslerini indirir, kütüphaneye yazar.
 async fn download_all(app: &AppHandle, spec: &JobSpec, task_id: &str, fin: &Finished) -> Result<Vec<ResultAsset>, String> {
     let mut out = Vec::new();
     for (i, url) in fin.urls.iter().enumerate() {
-        let resp = client().get(url).send().await.map_err(|e| format!("Sonuç indirilemedi: {e}"))?;
+        let resp = providers::client().get(url).send().await.map_err(|e| format!("Sonuç indirilemedi: {e}"))?;
         if !resp.status().is_success() {
             return Err(format!("Sonuç indirilemedi ({})", resp.status()));
         }
@@ -339,32 +243,8 @@ async fn download_all(app: &AppHandle, spec: &JobSpec, task_id: &str, fin: &Fini
                 if from_url != "application/octet-stream" { from_url } else { default_mime(&spec.kind).into() }
             });
         let bytes = resp.bytes().await.map_err(|e| format!("Sonuç indirilemedi: {e}"))?;
-        let ext = storage::ext_from_mime(&mime);
-        let short = spec.model.rsplit('/').next().unwrap_or(&spec.model);
-        let name = format!("{}-{}.{}", short, i + 1, ext);
         let per_file = fin.credits.map(|c| c / fin.urls.len().max(1) as f64);
-        let kunye = Kunye {
-            job_id: spec.id.clone(),
-            provider: spec.provider.clone(),
-            model: spec.model.clone(),
-            model_label: spec.model_label.clone(),
-            prompt: spec.prompt.clone(),
-            params: spec.params.clone(),
-            seed: spec.seed.clone(),
-            aspect: spec.aspect.clone(),
-            estimate: spec.estimate,
-            credits: per_file,
-            task_id: Some(task_id.to_string()),
-            source_cards: spec.source_cards.clone(),
-            seconds: fin.seconds,
-            created_at: chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
-        };
-        let asset = db(app, |c, d| {
-            let a = storage::store_bytes_in(c, d, &spec.project_id, &spec.model_label, &name, Some(&mime), &bytes, "kie")?;
-            storage::save_kunye(c, &a.id, &kunye)?;
-            Ok(a)
-        })?;
-        out.push(ResultAsset { asset, kunye });
+        out.push(store_result(app, spec, task_id, i, &mime, &bytes, per_file, fin.seconds)?);
     }
     Ok(out)
 }
@@ -393,32 +273,49 @@ pub async fn run(app: AppHandle, spec: JobSpec, resume_task: Option<String>) {
     }
 
     let result: Result<Vec<ResultAsset>, String> = async {
+        if spec.provider == "elevenlabs" {
+            emit(&app, &spec, "submitted", None, None, vec![]);
+            let out = crate::eleven::run(
+                &app,
+                &spec,
+                resume_task,
+                |t| {
+                    let _ = db(&app, |c, _| storage::update_job(c, &spec.id, "submitted", Some(t), None, None));
+                },
+                |step| emit(&app, &spec, step, None, None, vec![]),
+            )
+            .await?;
+            // Kotadan düşer: dolar maliyeti yok.
+            return Ok(vec![store_result(&app, &spec, out.task_id.as_deref().unwrap_or(""), 0, "audio/mpeg", &out.bytes, Some(0.0), Some(out.seconds))?]);
+        }
+        let m = manifest(&app, &spec.provider)?;
         let task_id = match resume_task {
             Some(t) => t,
             None => {
                 let mut input = spec.input.clone();
                 if input.to_string().contains("\"$asset\"") {
                     emit(&app, &spec, "uploading", None, None, vec![]);
-                    resolve_assets(&app, &mut input).await?;
+                    resolve_assets(&app, &m, &mut input).await?;
                 }
                 emit(&app, &spec, "submitted", None, None, vec![]);
-                let t = create_task(&spec.model, &input).await?;
+                let t = m.submit(&spec.kind, &spec.model, &input).await?;
                 db(&app, |c, _| storage::update_job(c, &spec.id, "submitted", Some(&t), None, None))?;
                 t
             }
         };
-        let mut fin = poll(&app, &spec, &task_id).await?;
+        let mut fin = poll(&app, &m, &spec, &task_id).await?;
         if fin.urls.is_empty() {
             return Err("Model sonuç döndürmedi.".into());
         }
         // Şeffaf arka plan desteklenmiyorsa: sonucu arka plan silme modelinden geçir.
         if spec.remove_bg && spec.kind == "image" {
             emit(&app, &spec, "generating", None, Some("Arka plan kaldırılıyor".into()), vec![]);
+            let kie = manifest(&app, "kie")?;
             let mut urls = Vec::new();
             let mut credits = fin.credits.unwrap_or(0.0);
             for u in &fin.urls {
-                let t2 = create_task("recraft/remove-background", &json!({ "image": u })).await?;
-                let f2 = poll(&app, &spec, &t2).await?;
+                let t2 = kie.submit("image", "recraft/remove-background", &json!({ "image": u })).await?;
+                let f2 = poll(&app, &kie, &spec, &t2).await?;
                 credits += f2.credits.unwrap_or(0.0);
                 urls.extend(f2.urls);
             }
@@ -457,12 +354,6 @@ pub fn set_limit(queue: &Queue, n: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn error_codes_are_turkish() {
-        assert!(kie_error(402, "").contains("kredi"));
-        assert!(kie_error(422, "prompt is required").contains("prompt is required"));
-    }
 
     #[test]
     fn spec_roundtrip() {

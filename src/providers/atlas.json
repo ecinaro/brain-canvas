@@ -1,0 +1,226 @@
+{
+  "provider": "atlas",
+  "label": "Atlas Cloud",
+  "docs": "https://www.atlascloud.ai/docs/llms.txt",
+  "topup": "https://www.atlascloud.ai/console/billing",
+  "protocol": {
+    "key_env": "ATLASCLOUD_API_KEY",
+    "base": "https://api.atlascloud.ai",
+    "unit_usd": 1,
+    "submit": {
+      "path": "/api/v1/model/generate{Kind}",
+      "body": "flat_model",
+      "id": "/data/id|/id"
+    },
+    "status": {
+      "path": "/api/v1/model/prediction/{id}",
+      "state": "/data/status|/status",
+      "done": [ "completed", "succeeded" ],
+      "fail": [ "failed" ],
+      "running": [ "processing" ],
+      "error": "/data/error",
+      "outputs": [ "/data/outputs/*", "/outputs/*" ]
+    },
+    "balance": { "path": "/public/v1/balance", "value": "/available/value" },
+    "upload": { "kind": "multipart", "url": "https://api.atlascloud.ai/api/v1/model/uploadMedia", "file": "file", "out": "/url|/data/url|/data/download_url" }
+  },
+  "models": [],
+  "offers": {
+    "nano-banana-3": {
+      "model": "google/nano-banana-3/text-to-image",
+      "imageModel": "google/nano-banana-3/edit",
+      "images": { "mode": "list", "field": "reference_images", "array": true, "max": 14 },
+      "map": {
+        "resolution": {
+          "key": "resolution",
+          "values": { "1K": "1k", "2K": "2k", "4K": "4k", "8K": "8k" },
+          "only": [ "1K", "2K", "4K", "8K" ]
+        },
+        "output_format": {
+          "values": { "auto": null },
+          "only": [ "auto" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "resolution" ],
+        "usd": { "1K": 0.03675, "2K": 0.04875, "4K": 0.096, "8K": 0.26625 },
+        "live": { "1K": "atlas:google/nano-banana-3/text-to-image:1k", "2K": "atlas:google/nano-banana-3/text-to-image:2k", "4K": "atlas:google/nano-banana-3/text-to-image:4k" },
+        "exact": true
+      }
+    },
+    "gpt-image-2-6": {
+      "model": "openai/gpt-image-2.6-flare/text-to-image",
+      "imageModel": "openai/gpt-image-2.6-flare/edit",
+      "images": { "mode": "list", "field": "images", "array": true, "max": 16 },
+      "combine": {
+        "params": [ "resolution", "aspect_ratio" ],
+        "key": "size",
+        "values": {
+          "1K|1:1": "1024x1024",
+          "1K|4:3": "1024x768",
+          "1K|3:4": "768x1024",
+          "1K|4:5": "1024x1280",
+          "1K|3:2": "1536x1024",
+          "1K|2:3": "1024x1536",
+          "1K|auto": "1024x1024",
+          "2K|auto": "2048x2048",
+          "2K|1:1": "2048x2048",
+          "2K|16:9": "2048x1152",
+          "2K|9:16": "1152x2048",
+          "4K|16:9": "3840x2160",
+          "4K|9:16": "2160x3840"
+        }
+      },
+      "map": {
+        "output_format": {
+          "only": [ "png", "jpeg", "webp", "gif" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "quality", "resolution" ],
+        "usd": {
+          "low|1K": 0.0195,
+          "low|2K": 0.039,
+          "low|4K": 0.065,
+          "medium|1K": 0.0325,
+          "medium|2K": 0.065,
+          "medium|4K": 0.117,
+          "high|1K": 0.039,
+          "high|2K": 0.078,
+          "high|4K": 0.1365,
+          "xhigh|1K": 0.0715,
+          "xhigh|2K": 0.1365,
+          "xhigh|4K": 0.247,
+          "max|1K": 0.1625,
+          "max|2K": 0.3055,
+          "max|4K": 0.5525,
+          "auto|1K": 0.0325,
+          "auto|2K": 0.065,
+          "auto|4K": 0.117
+        },
+        "checked": "2026-12-23"
+      }
+    },
+    "seedream-5-5": {
+      "model": "bytedance/seedream-v5.5/text-to-image",
+      "imageModel": "bytedance/seedream-v5.5/edit",
+      "images": { "mode": "list", "field": "reference_images", "array": true, "max": 10 },
+      "combine": {
+        "params": [ "size", "aspect_ratio" ],
+        "key": "size",
+        "values": {
+          "1K|1:1": "1024*1024",
+          "1K|4:3": "1152*864",
+          "1K|3:4": "864*1152",
+          "1K|16:9": "1424*800",
+          "1K|9:16": "800*1424",
+          "1K|3:2": "1248*832",
+          "1K|2:3": "832*1248",
+          "1K|21:9": "1568*672",
+          "1.5K|1:1": "1536*1536",
+          "1.5K|4:3": "1792*1344",
+          "1.5K|3:4": "1344*1792",
+          "1.5K|16:9": "2048*1152",
+          "1.5K|9:16": "1152*2048",
+          "1.5K|3:2": "1872*1248",
+          "1.5K|2:3": "1248*1872",
+          "1.5K|21:9": "2352*1008",
+          "2K|1:1": "2048*2048",
+          "2K|4:3": "2368*1776",
+          "2K|3:4": "1776*2368",
+          "2K|16:9": "2816*1584",
+          "2K|9:16": "1584*2816",
+          "2K|3:2": "2496*1664",
+          "2K|2:3": "1664*2496",
+          "2K|21:9": "3136*1344",
+          "3K|1:1": "2880*2880",
+          "3K|4:3": "3264*2448",
+          "3K|3:4": "2448*3264",
+          "3K|16:9": "3840*2160",
+          "3K|9:16": "2160*3840",
+          "3K|3:2": "3504*2336",
+          "3K|2:3": "2336*3504",
+          "3K|21:9": "4368*1872"
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "size" ],
+        "usd": { "1K": 0.014, "1.5K": 0.014, "2K": 0.0245, "3K": 0.0553 },
+        "perInputImage": 0.0056,
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "kling-4-5": {
+      "model": "kwaivgi/kling-v4.5-preview/text-to-video",
+      "imageModel": "kwaivgi/kling-v4.5-preview/image-to-video",
+      "images": { "mode": "frames", "field": "image", "lastField": "last_image", "max": 2 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "auto": null }
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.06006, "1080p": 0.22386 },
+        "live": { "480p": "atlas:kwaivgi/kling-v4.5-preview/text-to-video:480p", "1080p": "atlas:kwaivgi/kling-v4.5-preview/text-to-video:1080p" },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "seedance-2-5": {
+      "model": "bytedance/seedance-2.5/text-to-video",
+      "imageModel": "bytedance/seedance-2.5/image-to-video",
+      "refModel": "bytedance/seedance-2.5/reference-to-video",
+      "promptRequired": true,
+      "video": { "field": "reference_videos", "array": true, "max": 10 }, "audio": { "field": "reference_audios", "array": true, "max": 10 },
+      "images": { "mode": "frames", "field": "image", "lastField": "last_image", "max": 30, "refField": "reference_images" },
+      "map": {
+        "aspect_ratio": { "key": "ratio", "notWithFrames": true },
+        "draft": {
+          "values": { "false": null },
+          "only": [ false ]
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.13098, "720p": 0.281678, "1080p": 0.697152, "4k": 1.148716 },
+        "live": {
+          "480p": "atlas:bytedance/seedance-2.5/text-to-video:480p",
+          "720p": "atlas:bytedance/seedance-2.5/text-to-video:720p",
+          "1080p": "atlas:bytedance/seedance-2.5/text-to-video:1080p",
+          "4k": "atlas:bytedance/seedance-2.5/text-to-video:4k"
+        },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "wan-3-0": {
+      "model": "alibaba/wan-3.0/text-to-video",
+      "imageModel": "alibaba/wan-3.0/image-to-video",
+      "promptRequired": true,
+      "images": { "mode": "frames", "field": "image", "lastField": "last_image", "max": 2 },
+      "map": {
+        "resolution": {
+          "key": "resolution",
+          "values": { "480P": "480p", "720P": "720p", "1080P": "1080p" },
+          "only": [ "480P", "720P", "1080P" ]
+        },
+        "aspect_ratio": { "key": "ratio", "notWithFrames": true }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480P": 0.04, "720P": 0.08, "1080P": 0.16 },
+        "live": { "480P": "atlas:alibaba/wan-3.0/text-to-video:480p", "720P": "atlas:alibaba/wan-3.0/text-to-video:720p", "1080P": "atlas:alibaba/wan-3.0/text-to-video:1080p" },
+        "durationKey": "duration",
+        "exact": true
+      }
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "provider": "higgsfield",
+  "label": "Higgsfield",
+  "docs": "https://docs.higgsfield.ai/docs/llms.txt",
+  "topup": "https://open.higgsfield.ai/billing",
+  "keyHint": "KEY_ID:KEY_SECRET (ikisini arada : ile yaz)",
+  "note": "API bakiyesi higgsfield.ai aboneliğinden ayrıdır.",
+  "protocol": {
+    "key_env": "HIGGSFIELD_API_KEY",
+    "base": "https://api.higgsfield.ai",
+    "unit_usd": 1,
+    "auth": "Key",
+    "submit": {
+      "path": "/{model}",
+      "body": "flat",
+      "id": "/request_id"
+    },
+    "status": {
+      "path": "/requests/{id}/status",
+      "state": "/status",
+      "done": [ "completed" ],
+      "fail": [ "failed", "nsfw", "canceled" ],
+      "running": [ "in_progress", "processing" ],
+      "error": "/detail|/error",
+      "outputs": [ "/video/url", "/images/*/url", "/audio/url" ]
+    },
+    "balance": { "path": "/requests/00000000-0000-0000-0000-000000000000/status" },
+    "upload": { "kind": "ticket", "url": "https://api.higgsfield.ai/files/generate-upload-url", "type": "content_type", "put_url": "/upload_url", "put_headers": "/upload_headers", "out": "/public_url" }
+  },
+  "models": [],
+  "offers": {
+    "seedance-2-5": {
+      "model": "bytedance/seedance-2.5/text-to-video",
+      "imageModel": "bytedance/seedance-2.5/image-to-video",
+      "refModel": "bytedance/seedance-2.5/reference-to-video",
+      "promptRequired": true,
+      "images": { "mode": "frames", "field": "image_url", "lastField": "end_image_url", "refField": "image_urls", "max": 30 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "adaptive": null },
+          "notWithFrames": true
+        },
+        "draft": {
+          "values": { "false": null },
+          "only": [ false ]
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.1177, "720p": 0.2647, "1080p": 0.6518, "4k": 1.1052 },
+        "live": {
+          "480p": "higgsfield:bytedance/seedance-2.5/text-to-video:480p",
+          "720p": "higgsfield:bytedance/seedance-2.5/text-to-video:720p",
+          "1080p": "higgsfield:bytedance/seedance-2.5/text-to-video:1080p",
+          "4k": "higgsfield:bytedance/seedance-2.5/text-to-video:4k"
+        },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "kling-4-5": {
+      "model": "kling-video/v4.5-preview/text-to-video",
+      "imageModel": "kling-video/v4.5-preview/image-to-video",
+      "images": { "mode": "frames", "field": "image_url", "lastField": "end_image_url", "max": 2 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "auto": null }
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.049, "1080p": 0.197 },
+        "live": { "480p": "higgsfield:kling-video/v4.5-preview/text-to-video:480p", "1080p": "higgsfield:kling-video/v4.5-preview/text-to-video:1080p" },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "wan-3-0": {
+      "model": "alibaba/wan-3.0/text-to-video",
+      "imageModel": "alibaba/wan-3.0/image-to-video",
+      "promptRequired": true,
+      "images": { "mode": "frames", "field": "image_url", "lastField": "end_image_url", "max": 2 },
+      "map": {
+        "resolution": {
+          "key": "resolution",
+          "values": { "480P": "480p", "720P": "720p", "1080P": "1080p" },
+          "only": [ "480P", "720P", "1080P" ]
+        },
+        "audio": { "key": "generate_audio" }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480P": 0.0375, "720P": 0.075, "1080P": 0.15 },
+        "live": { "480P": "higgsfield:alibaba/wan-3.0/text-to-video:480p", "720P": "higgsfield:alibaba/wan-3.0/text-to-video:720p", "1080P": "higgsfield:alibaba/wan-3.0/text-to-video:1080p" },
+        "durationKey": "duration",
+        "exact": true
+      }
+    }
+  }
+}

@@ -5,6 +5,20 @@
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
+/* The brand image is its own chrome object: no tile behind it. */
+.logo.has-img {
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.brand-logo {
+  display: block;
+  object-fit: contain;
+  user-select: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+
 .side-menu {
   bottom: auto;
   top: 0;
@@ -273,6 +287,15 @@
   flex-direction: column;
   gap: 10px;
   margin: 14px 0 6px;
+  /* Sağlayıcı listesi uzun: başlık ve düğmeler ekranda kalsın */
+  max-height: calc(100vh - 290px);
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 140, 140, 0.5) transparent;
+}
+.setup-list > * {
+  flex-shrink: 0;
 }
 .setup-item {
   padding: 10px 12px;
@@ -317,4 +340,19 @@
 }
 .setup-list code {
   font-size: 11px;
+}
+
+/* Kurulum → CLI'lar */
+.cli-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cli-add {
+  display: grid;
+  gap: 8px;
+}
+.cli-add .ask-input {
+  width: 100%;
+  box-sizing: border-box;
 }

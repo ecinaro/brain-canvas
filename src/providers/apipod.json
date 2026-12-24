@@ -1,0 +1,157 @@
+{
+  "provider": "apipod",
+  "label": "APIPod",
+  "docs": "https://www.apipod.ai/docs/llms.txt",
+  "topup": "https://www.apipod.ai/console/billing",
+  "note": "En az $10 yükleme.",
+  "protocol": {
+    "key_env": "APIPOD_API_KEY",
+    "base": "https://api.apipod.ai",
+    "unit_usd": 1,
+    "ok": { "path": "/code", "value": 200 },
+    "submit": {
+      "path": "/v1/{kind}s/generations",
+      "body": "flat_model",
+      "id": "/data/task_id|/task_id"
+    },
+    "status": {
+      "path": "/v1/{kind}s/status/{id}",
+      "state": "/data/status|/status",
+      "done": [ "completed" ],
+      "fail": [ "failed", "cancelled" ],
+      "running": [ "processing" ],
+      "error": "/data/error|/data/error_message",
+      "outputs": [ "/data/result/*", "/data/result/*/url" ],
+      "cost": "/data/usage/cost",
+      "progress": "/data/progress"
+    },
+    "upload": { "kind": "multipart", "url": "https://api.apipod.ai/v1/uploads", "file": "file", "out": "/data/url|/url" },
+    "balance": { "path": "/v1/account/balance", "value": "/data/balance_usd|/balance_usd" }
+  },
+  "models": [],
+  "offers": {
+    "nano-banana-3": {
+      "model": "nano-banana-3",
+      "images": { "mode": "list", "field": "image_urls", "array": true, "max": 14 },
+      "map": {
+        "output_format": {
+          "values": { "auto": null },
+          "only": [ "auto", "png", "jpeg" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "resolution" ],
+        "usd": { "1K": 0.02, "2K": 0.03, "4K": 0.08, "8K": 0.2 },
+        "live": { "1K": "apipod:nano-banana-3:1K", "2K": "apipod:nano-banana-3:2K", "4K": "apipod:nano-banana-3:4K", "8K": "apipod:nano-banana-3:8K" },
+        "exact": true
+      }
+    },
+    "gpt-image-2-6": {
+      "model": "gpt-image-2.6-flare",
+      "images": { "mode": "list", "field": "image_urls", "array": true, "max": 16 },
+      "price": {
+        "per": "image",
+        "by": [ "quality", "resolution" ],
+        "usd": {
+          "low|1K": 0.024,
+          "low|2K": 0.048,
+          "low|4K": 0.08,
+          "medium|1K": 0.04,
+          "medium|2K": 0.08,
+          "medium|4K": 0.144,
+          "high|1K": 0.048,
+          "high|2K": 0.096,
+          "high|4K": 0.168,
+          "xhigh|1K": 0.088,
+          "xhigh|2K": 0.168,
+          "xhigh|4K": 0.304,
+          "max|1K": 0.2,
+          "max|2K": 0.376,
+          "max|4K": 0.68,
+          "auto|1K": 0.04,
+          "auto|2K": 0.08,
+          "auto|4K": 0.144
+        }
+      }
+    },
+    "seedream-5-5": {
+      "model": "seedream-5.5",
+      "imageModel": "seedream-5.5-edit",
+      "images": { "mode": "list", "field": "image_urls", "array": true, "max": 10 },
+      "map": {
+        "size": { "key": "resolution" }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "size" ],
+        "usd": { "1K": 0.02, "1.5K": 0.02, "2K": 0.035, "3K": 0.08 },
+        "live": { "1K": "apipod:seedream-5.5:1K", "1.5K": "apipod:seedream-5.5:1.5K", "2K": "apipod:seedream-5.5:2K", "3K": "apipod:seedream-5.5:3K" },
+        "perInputImage": 0.008,
+        "exact": true
+      }
+    },
+    "kling-4-5": {
+      "model": "kling-4.5-preview-t2v",
+      "imageModel": "kling-4.5-preview-i2v",
+      "promptRequired": true,
+      "images": { "mode": "framesList", "field": "image_urls", "max": 2 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "auto": "adaptive" }
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.0594, "1080p": 0.2376 },
+        "live": { "480p": "apipod:kling-4.5-preview-t2v:480p", "1080p": "apipod:kling-4.5-preview-t2v:1080p" },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "seedance-2-5": {
+      "model": "seedance-2.5-t2v",
+      "imageModel": "seedance-2.5-i2v",
+      "refModel": "seedance-2.5-r2v",
+      "promptRequired": true,
+      "images": { "mode": "framesList", "field": "image_urls", "max": 30, "refField": "image_urls" },
+      "map": {
+        "aspect_ratio": {
+          "values": { "adaptive": null },
+          "notWithFrames": true
+        },
+        "draft": {
+          "values": { "false": null },
+          "only": [ false ]
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.098, "720p": 0.2205, "1080p": 0.54194, "4k": 0.87024 },
+        "live": { "480p": "apipod:seedance-2.5-t2v:480p", "720p": "apipod:seedance-2.5-t2v:720p", "1080p": "apipod:seedance-2.5-t2v:1080p", "4k": "apipod:seedance-2.5-t2v:4k" },
+        "durationKey": "duration",
+        "exact": true
+      }
+    },
+    "wan-3-0": {
+      "model": "wan3.0-t2v",
+      "imageModel": "wan3.0-i2v",
+      "refModel": "wan3.0-r2v",
+      "promptRequired": true,
+      "images": { "mode": "frames", "field": "first_frame_image", "lastField": "last_frame_image", "refField": "image_urls", "max": 10 },
+      "map": {
+        "audio": { "key": "generate_audio" }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480P": 0.045, "720P": 0.09, "1080P": 0.18 },
+        "live": { "480P": "apipod:wan3.0-t2v:480P", "720P": "apipod:wan3.0-t2v:720P", "1080P": "apipod:wan3.0-t2v:1080P" },
+        "durationKey": "duration",
+        "exact": true
+      }
+    }
+  }
+}

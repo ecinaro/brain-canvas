@@ -19,6 +19,16 @@ pub struct Agents {
     running: Mutex<HashMap<String, (u32, String)>>,
 }
 
+impl Agents {
+    /// Durdurulabilsin diye çalışan işlemi kaydeder (LLM kartı da kullanır).
+    pub fn track(&self, id: &str, pid: u32, provider: &str) {
+        self.running.lock().unwrap().insert(id.to_string(), (pid, provider.to_string()));
+    }
+    pub fn untrack(&self, id: &str) {
+        self.running.lock().unwrap().remove(id);
+    }
+}
+
 const SERVER: &str = "brain-canvas";
 
 /// Sağlayıcının CLI programı. "gemini" sağlayıcısı Antigravity CLI (agy) ile çalışır;
@@ -26,6 +36,8 @@ const SERVER: &str = "brain-canvas";
 pub fn exe_name(provider: &str) -> &str {
     match provider {
         "gemini" => "agy",
+        // OpenBot'un CLI'ı bir Node betiği
+        "openbot" => "node",
         p => p,
     }
 }
@@ -56,12 +68,12 @@ fn ensure_agy_server(exe: &Path, cfg: &McpConfig) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn no_window(cmd: &mut Command) {
+pub fn no_window(cmd: &mut Command) {
     use std::os::windows::process::CommandExt;
     cmd.creation_flags(0x0800_0000);
 }
 #[cfg(not(windows))]
-fn no_window(_: &mut Command) {}
+pub fn no_window(_: &mut Command) {}
 
 /// CLI'ın tam yolunu bulur (npm ile kurulanlar Windows'ta .cmd olur).
 pub fn which(name: &str) -> Option<PathBuf> {
@@ -82,23 +94,6 @@ pub fn which(name: &str) -> Option<PathBuf> {
     Some(PathBuf::from(pick))
 }
 
-#[derive(Serialize)]
-pub struct CliStatus {
-    pub id: String,
-    pub found: bool,
-    pub path: Option<String>,
-}
-
-pub fn status() -> Vec<CliStatus> {
-    ["claude", "gemini", "codex"]
-        .iter()
-        .map(|n| {
-            let p = which(exe_name(n));
-            CliStatus { id: n.to_string(), found: p.is_some(), path: p.map(|p| p.display().to_string()) }
-        })
-        .collect()
-}
-
 fn mcp_url(cfg: &McpConfig) -> String {
     format!("http://127.0.0.1:{}/mcp", cfg.port)
 }
@@ -109,6 +104,7 @@ pub fn send(
     chat_id: &str,
     provider: &str,
     prompt: &str,
+    model: Option<&str>,
     resume: Option<String>,
     data_dir: Option<PathBuf>,
 ) -> Result<(), String> {
@@ -157,6 +153,9 @@ pub fn send(
             if let Some(d) = &data_dir {
                 cmd.arg("--add-dir").arg(d);
             }
+            if let Some(m) = model {
+                cmd.arg("--model").arg(m);
+            }
             if let Some(r) = &resume {
                 cmd.arg("--resume").arg(r);
             }
@@ -173,12 +172,18 @@ pub fn send(
             cmd.arg("-p").arg(p);
             cmd.args(["--output-format", "stream-json", "--mode", "auto", "--settings"]);
             cmd.arg(&settings);
+            if let Some(m) = model {
+                cmd.arg("--model").arg(m);
+            }
             if let Some(r) = &resume {
                 cmd.arg("--conversation").arg(r);
             }
         }
         "codex" => {
             cmd.args(["exec", "--json", "--skip-git-repo-check", "-s", "workspace-write"]);
+            if let Some(m) = model {
+                cmd.arg("--model").arg(m);
+            }
             let set = |k: &str, v: &str| format!("{k}={v}");
             for (k, v) in [
                 ("approval_policy", "never".to_string()),
@@ -195,6 +200,12 @@ pub fn send(
                 cmd.arg("resume").arg(r);
             }
             cmd.arg("-");
+        }
+        "openbot" => {
+            // `resume` burada botun kimliğidir; sohbetin hafızasını OpenBot kendisi tutar.
+            let bot = resume.as_deref().ok_or("Önce bir bot seç.")?;
+            cmd.arg(crate::openbot::cli_path().ok_or("OpenBot kurulu değil.")?);
+            cmd.args(["run", bot, "-", "--wait", "--timeout", "60m", "--json"]);
         }
         _ => return Err(format!("Bilinmeyen model sağlayıcısı: {provider}")),
     }
@@ -249,11 +260,20 @@ pub fn send(
 pub fn stop(app: &AppHandle, chat_id: &str) {
     let pid = app.state::<Agents>().running.lock().unwrap().get(chat_id).map(|(p, _)| *p);
     if let Some(pid) = pid {
-        let mut cmd = Command::new("taskkill");
-        cmd.args(["/T", "/F", "/PID", &pid.to_string()]);
-        no_window(&mut cmd);
-        let _ = cmd.output();
+        kill_tree(pid);
     }
+}
+
+/// İşlemi alt işlemleriyle birlikte kapatır.
+pub fn kill_tree(pid: u32) {
+    let mut cmd = if cfg!(windows) { Command::new("taskkill") } else { Command::new("kill") };
+    if cfg!(windows) {
+        cmd.args(["/T", "/F", "/PID", &pid.to_string()]);
+    } else {
+        cmd.arg(pid.to_string());
+    }
+    no_window(&mut cmd);
+    let _ = cmd.output();
 }
 
 /* ---------- Skill'ler ---------- */

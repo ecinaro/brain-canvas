@@ -162,23 +162,40 @@ export function UpdateRow() {
 
 /* ---------- Kurulum ---------- */
 
-export const useSetupWizard = create<{ open: boolean }>(() => ({
-  open: isDesktop && !localStorage.getItem("braincanvas:setup-done"),
+export const useSetupWizard = create<{ open: boolean; step: number }>(() => ({
+  step: 0,
+  open: false,
 }));
 
+/**
+ * Uygulamayı ilk kez kuran kişiye kurulumu bir kez gösterir. Gösterildiği an kaydedilir:
+ * pencere yarıda kapatılsa da bir daha kendiliğinden çıkmaz, Ayarlar'dan açılır.
+ */
+export function firstSetup(done: boolean) {
+  if (!isDesktop || done || localStorage.getItem("braincanvas:setup-done")) return;
+  useSetupWizard.setState({ open: true, step: 0 });
+  void invoke("mark_setup_done").catch(() => {});
+}
+
+/** İlk kurulumdaki ekranların her biri buradan tek tek açılır. */
 export function SetupRow({ onOpen }: { onOpen: () => void }) {
   return (
-    <div className="menu-row">
+    <div className="menu-row column">
       <span>Kurulum</span>
-      <button
-        className="chrome-btn prop-btn"
-        onClick={() => {
-          onOpen();
-          useSetupWizard.setState({ open: true });
-        }}
-      >
-        Kurulumu aç
-      </button>
+      <div className="segmented">
+        {["Anahtarlar", "CLI'lar", "Botlar"].map((label, step) => (
+          <button
+            key={label}
+            className="chrome-btn prop-btn"
+            onClick={() => {
+              onOpen();
+              useSetupWizard.setState({ open: true, step });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

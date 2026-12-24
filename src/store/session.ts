@@ -53,16 +53,38 @@ export async function chooseDataDir(path: string) {
 }
 
 async function openLatestProject() {
-  let projects = await api.listProjects();
-  if (projects.length === 0) {
-    const p = await api.createProject("DENEME");
-    await migrateLegacy(p.id);
-    projects = await api.listProjects();
+  if (api.isDesktop) {
+    // Her gün kendi projesinde: uygulama o günün projesiyle açılır, eskiler Projeler listesinde durur.
+    const today = await api.dailyProject();
+    await migrateLegacy(today.id);
+    useSession.setState({ projects: await api.listProjects() });
+    await openProject(today);
+  } else {
+    let projects = await api.listProjects();
+    if (projects.length === 0) {
+      const p = await api.createProject("DENEME");
+      await migrateLegacy(p.id);
+      projects = await api.listProjects();
+    }
+    useSession.setState({ projects });
+    await openProject(projects[0]);
   }
-  useSession.setState({ projects });
-  await openProject(projects[0]);
   useSession.setState({ status: "ready" });
   void startJobs();
+}
+
+/** Klasör adı tarih olan proje günlük projedir. */
+export const isDaily = (p: api.Project | undefined) => !!p && /^\d{4}-\d{2}-\d{2}$/.test(p.dir_name);
+
+/** Bugünün projesi açık değilse açar (gece yarısını geçince ya da başka proje açıkken). */
+export async function openToday() {
+  await flushSave();
+  const today = await api.dailyProject();
+  if (useCanvas.getState().projectId !== today.id) {
+    useSession.setState({ projects: await api.listProjects() });
+    await openProject(today);
+  }
+  return today;
 }
 
 /** Aşama 1A'da çizilenler kaybolmasın: ilk projeye taşınır. */

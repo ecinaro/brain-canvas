@@ -7,7 +7,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 export const isDesktop = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export type Suggestion = { label: string; path: string };
-export type Setup = { data_dir: string | null; suggestions: Suggestion[]; lock_warning: string | null };
+export type Setup = { data_dir: string | null; suggestions: Suggestion[]; lock_warning: string | null; setup_done: boolean };
 export type Project = { id: string; name: string; dir_name: string; created_at: string; updated_at: string };
 export type Asset = {
   id: string;
@@ -26,7 +26,7 @@ export const absPath = (rel: string) =>
   dataDir ? `${dataDir.replace(/[\\/]+$/, "")}\\${rel.replace(/\//g, "\\")}` : rel;
 
 export async function getSetup(): Promise<Setup> {
-  if (!isDesktop) return { data_dir: "tarayici", suggestions: [], lock_warning: null };
+  if (!isDesktop) return { data_dir: "tarayici", suggestions: [], lock_warning: null, setup_done: true };
   const s = await invoke<Setup>("get_setup");
   dataDir = s.data_dir;
   return s;
@@ -69,6 +69,9 @@ export async function createProject(name: string): Promise<Project> {
   }
   return invoke<Project>("create_project", { name });
 }
+
+/** Bugünün projesi (YYYY-MM-DD); yoksa açılır. */
+export const dailyProject = () => invoke<Project>("daily_project");
 
 export async function renameProject(id: string, name: string): Promise<void> {
   if (!isDesktop) {

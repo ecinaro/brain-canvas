@@ -8,15 +8,21 @@ import { create } from "zustand";
 import { isDesktop } from "../lib/backend";
 import { useLibrary } from "../library/library";
 import { newId, useCanvas } from "../store/canvasStore";
+import { loadModels, modelOf } from "./models";
 import { describeCards, TOOL_NAMES } from "./tools";
 
-export type Provider = "claude" | "gemini" | "codex";
+export type Provider = "claude" | "gemini" | "codex" | "openbot";
 
 export const PROVIDERS: Record<Provider, { label: string; cli: string }> = {
   claude: { label: "Claude", cli: "Claude Code" },
   gemini: { label: "Gemini", cli: "Antigravity CLI" },
   codex: { label: "ChatGPT", cli: "Codex CLI" },
+  openbot: { label: "OpenBot", cli: "OpenBot" },
 };
+
+/** OpenBot'ta konuşulabilen bot (ayarında "Local scripts" açık olanlar). */
+export type OpenBot = { id: string; name: string; connected: boolean };
+export type OpenBotStatus = { found: boolean; bots: OpenBot[]; error: string | null; bcanvas: string };
 
 export type Msg = {
   id: string;
@@ -27,9 +33,10 @@ export type Msg = {
   at: number;
 };
 
-export type Chat = { id: string; provider: Provider; title: string; session?: string; messages: Msg[] };
+export type Chat = { id: string; provider: Provider; title: string; session?: string; bot?: { id: string; name: string }; messages: Msg[] };
 
-type CliStatus = { id: Provider; found: boolean; path: string | null };
+/** Markaların komut satırı araçları (clis.json + kullanıcının ekledikleri). */
+export type CliStatus = { id: string; label: string; group: "ajan" | "uretim" | "ozel"; exe: string; login: string; npm: string | null; winget: string | null; found: boolean; connected: boolean | null };
 
 type AgentState = {
   open: boolean;
@@ -38,6 +45,9 @@ type AgentState = {
   currentId: string | null;
   busy: Record<string, boolean>;
   cli: CliStatus[] | null;
+  openbot: OpenBotStatus | null;
+  /** Yeni sohbette konuşulacak OpenBot botu */
+  botId: string | null;
   /** Bağlamdan çıkarılan seçili kartlar */
   excluded: string[];
   /** Dışarıdan (palet, kart) gönderilen taslak */
@@ -45,6 +55,7 @@ type AgentState = {
 };
 
 const PROVIDER_KEY = "braincanvas:agent-provider";
+const BOT_KEY = "braincanvas:openbot-bot";
 
 export const useAgent = create<AgentState>(() => ({
   open: false,
@@ -53,6 +64,8 @@ export const useAgent = create<AgentState>(() => ({
   currentId: null,
   busy: {},
   cli: null,
+  openbot: null,
+  botId: localStorage.getItem(BOT_KEY),
   excluded: [],
   draft: null,
 }));
@@ -78,6 +91,27 @@ export function setProvider(p: Provider) {
   useAgent.setState({ provider: p });
 }
 
+export function setBot(id: string) {
+  localStorage.setItem(BOT_KEY, id);
+  useAgent.setState({ botId: id });
+}
+
+/** OpenBot'taki botları yeniden okur. */
+export async function refreshOpenBot() {
+  if (!isDesktop) return;
+  try {
+    useAgent.setState({ openbot: await invoke<OpenBotStatus>("openbot_status") });
+  } catch (e) {
+    useAgent.setState({ openbot: { found: true, bots: [], error: String(e), bcanvas: "bcanvas" } });
+  }
+}
+
+/** Seçili bot, yoksa listedeki ilk bot. */
+export const pickedBot = (s: Pick<AgentState, "openbot" | "botId">) => s.openbot?.bots.find((b) => b.id === s.botId) ?? s.openbot?.bots[0] ?? null;
+
+/** Sohbetin kiminle olduğu ("OpenBot · General Manager"). */
+export const chatWith = (c: Chat) => c.bot?.name ?? PROVIDERS[c.provider]?.label ?? "Ajan";
+
 export function newChat() {
   useAgent.setState({ currentId: null });
 }
@@ -87,10 +121,17 @@ export function selectChat(id: string) {
 }
 
 async function ensureCli() {
-  if (!isDesktop || useAgent.getState().cli) return;
+  if (!isDesktop) return;
+  if (!useAgent.getState().openbot) void refreshOpenBot();
+  void loadModels();
+  if (!useAgent.getState().cli) await refreshClis();
+}
+
+/** CLI'ların kurulu/bağlı durumunu yeniden okur. */
+export async function refreshClis() {
+  if (!isDesktop) return;
   try {
-    const cli = await invoke<CliStatus[]>("cli_status");
-    useAgent.setState({ cli });
+    useAgent.setState({ cli: await invoke<CliStatus[]>("cli_states") });
   } catch {
     /* sorun değil */
   }
@@ -110,7 +151,7 @@ function persist(chat: Chat) {
         project_id: projectId,
         provider: chat.provider,
         title: chat.title,
-        doc: JSON.stringify({ session: chat.session, messages: chat.messages.slice(-300) }),
+        doc: JSON.stringify({ session: chat.session, bot: chat.bot, messages: chat.messages.slice(-300) }),
         updated_at: "",
       },
     }).catch(() => {});
@@ -127,13 +168,13 @@ async function loadChats(projectId: string) {
   type Row = { id: string; provider: Provider; title: string; doc: string };
   const rows = await invoke<Row[]>("list_chats", { projectId }).catch(() => [] as Row[]);
   const chats: Chat[] = rows.map((r) => {
-    let doc: { session?: string; messages?: Msg[] } = {};
+    let doc: { session?: string; bot?: Chat["bot"]; messages?: Msg[] } = {};
     try {
       doc = JSON.parse(r.doc);
     } catch {
       /* bozuk kayıt */
     }
-    return { id: r.id, provider: r.provider, title: r.title, session: doc.session, messages: doc.messages ?? [] };
+    return { id: r.id, provider: r.provider, title: r.title, session: doc.session, bot: doc.bot, messages: doc.messages ?? [] };
   });
   useAgent.setState({ chats, currentId: chats[0]?.id ?? null });
 }
@@ -199,12 +240,19 @@ const TOOL_LABEL: Record<string, string> = {
   prompt_bul: "Prompt aradı",
   sablon_kaydet: "Şablon kaydetti",
   sablon_ac: "Şablon açtı",
+  hizli_uret: "Üretim istedi",
+  en_ucuz: "En ucuz sağlayıcıya baktı",
+  saglayicilar: "Bakiyelere baktı",
+  fiyat_yenile: "Fiyatları yeniledi",
+  projeler: "Projelere baktı",
+  proje_ac: "Proje açtı",
+  odeme_ac: "Ödeme sayfasını açtı",
 };
 
 export const agentActivity = {
   labelFor(source: string) {
     const chat = useAgent.getState().chats.find((c) => c.id === source);
-    return chat ? PROVIDERS[chat.provider].label : "Ajan";
+    return chat ? chatWith(chat) : "Ajan";
   },
   /** Araç çağrısını ilgili sohbete satır olarak yazar; dış botlarınki açık sohbete düşer. */
   note(source: string, tool: string, by: string) {
@@ -218,7 +266,7 @@ export const agentActivity = {
 
 /* ---------- Gönderme ---------- */
 
-const PREAMBLE = `Sen BRAIN CANVAS'ın içindeki ajansın. BRAIN CANVAS, kartların kablolarla bağlandığı sonsuz bir üretim tuvali (görsel, video, ses üretimi Kie AI üzerinden).
+const PREAMBLE = `Sen BRAIN CANVAS'ın içindeki ajansın. BRAIN CANVAS, kartların kablolarla bağlandığı sonsuz bir üretim tuvali (görsel, video, ses üretimi bağlı en ucuz API sağlayıcısından).
 Tuvali "brain-canvas" MCP araçlarıyla okur ve değiştirirsin: tuval_oku, modeller, kart_ekle, duzenle, bagla, tasi, kopyala, sil, uret, maliyet_tahmini, is_durumu, disa_aktar, prompt_kaydet, prompt_bul, sablon_kaydet, sablon_ac.
 Kurallar:
 - Kullanıcıyla Türkçe, kısa ve sade konuş.
@@ -227,6 +275,10 @@ Kurallar:
 - "Bu görselden N tane üret" gibi isteklerde üretim kartının adet ayarını kullan (en çok 8).
 - Model id'lerini modeller aracından al. Model belirtilmezse kartın varsayılanı kalsın.
 - Dosya üreten bir skill çalıştırırsan çıktıyı kart_ekle (medya alanı = dosyanın tam yolu) ile tuvale koy.`;
+
+/** OpenBot botu MCP ile değil, terminaldeki bcanvas komutuyla çalışır. */
+const openBotPreamble = (bot: string, bcanvas: string) => `Bu mesaj BRAIN CANVAS tuvalinden geliyor. Tuvali terminalden bcanvas komutuyla kullanırsın (bulunamazsa tam yol: ${bcanvas}); komutların listesi: bcanvas yardim. Her komuta --ajan "${bot}" ekle.
+Kısa ve sade Türkçe cevap ver. Kredi harcayan her üretimi kullanıcı tuvalde onaylar. Model id'lerini "bcanvas modeller", tuvaldeki kartları "bcanvas tuval" ile öğren.`;
 
 function skillPrefix(text: string): { text: string; skill?: string } {
   const m = text.match(/^\/([\w:.-]+)\s*([\s\S]*)$/);
@@ -244,8 +296,10 @@ export async function sendMessage(raw: string) {
   let chat = currentChat();
   if (chat && s.busy[chat.id]) return;
   const provider = chat?.provider ?? s.provider;
+  const first = !chat?.messages.length;
   if (!chat) {
-    chat = { id: newId(), provider, title: text.slice(0, 48), messages: [] };
+    const bot = provider === "openbot" ? pickedBot(s) : null;
+    chat = { id: newId(), provider, title: text.slice(0, 48), bot: bot ? { id: bot.id, name: bot.name } : undefined, messages: [] };
     useAgent.setState((st) => ({ chats: [chat!, ...st.chats], currentId: chat!.id }));
   }
   const chatId = chat.id;
@@ -261,9 +315,23 @@ export async function sendMessage(raw: string) {
     return;
   }
 
+  if (provider === "openbot" && !chat.bot) {
+    push(chatId, { role: "error", text: s.openbot?.error ?? "Konuşulacak bot yok. OpenBot'ta botun ayarından \"Local scripts\" özelliğini aç." });
+    return;
+  }
+
   const sk = skillPrefix(text);
   const parts: string[] = [];
-  if (!chat.session) parts.push(PREAMBLE);
+  if (provider === "openbot") {
+    if (first) parts.push(openBotPreamble(chat.bot!.name, s.openbot?.bcanvas ?? "bcanvas"));
+  } else if (!chat.session) {
+    parts.push(PREAMBLE);
+    const linked = (s.cli ?? []).filter((c) => c.group !== "ajan" && c.found && c.connected !== false);
+    if (linked.length)
+      parts.push(
+        `Bu bilgisayarda kullanıcının kurduğu komut satırı araçları: ${linked.map((c) => `${c.label} (${c.exe})`).join(", ")}. Kullanıcı bir markayı adıyla isterse (ör. "Higgsfield ile üret") terminalden onu kullan: önce --help ile bak, maliyeti söyle ve onay al, çıkan dosyayı kart_ekle (medya = tam yol) ile tuvale koy. Marka söylemezse tuvalin kendi üretim kartlarını kullan.`,
+      );
+  }
   parts.push(`Açık proje: ${useCanvas.getState().projectName}`);
   if (ctx.length) parts.push(`Kullanıcının seçtiği kartlar (bağlam):\n${JSON.stringify(ctx, null, 1)}`);
   else parts.push("Seçili kart yok.");
@@ -273,7 +341,8 @@ export async function sendMessage(raw: string) {
   spoke[chatId] = false;
   useAgent.setState((st) => ({ busy: { ...st.busy, [chatId]: true }, excluded: [] }));
   try {
-    await invoke("agent_send", { chatId, provider, prompt: parts.join("\n\n"), resume: chat.session ?? null });
+    await loadModels();
+    await invoke("agent_send", { chatId, provider, model: modelOf(provider), prompt: parts.join("\n\n"), resume: (provider === "openbot" ? chat.bot?.id : chat.session) ?? null });
   } catch (e) {
     useAgent.setState((st) => ({ busy: { ...st.busy, [chatId]: false } }));
     push(chatId, { role: "error", text: String(e) });
@@ -282,7 +351,13 @@ export async function sendMessage(raw: string) {
 
 export function stopChat() {
   const c = currentChat();
-  if (c && isDesktop) void invoke("agent_stop", { chatId: c.id });
+  if (!c || !isDesktop) return;
+  void invoke("agent_stop", { chatId: c.id });
+  // OpenBot'a giden iş oradan durdurulur; burada sadece beklemeyi bırakırız.
+  if (c.bot && useAgent.getState().busy[c.id]) {
+    spoke[c.id] = true;
+    push(c.id, { role: "tool", text: `Beklemeyi bıraktın. ${c.bot.name} OpenBot'ta çalışmaya devam ediyor olabilir.` });
+  }
 }
 
 /* ---------- CLI çıktısını ayrıştırma ---------- */
@@ -374,6 +449,19 @@ function handleCodex(chatId: string, j: Json) {
   if (j.type === "turn.failed" || j.type === "error") push(chatId, { role: "error", text: String(j.error?.message ?? j.message ?? "Codex hatası") });
 }
 
+/** openbot-cli tek bir JSON satırı döner: botun cevabı ya da neden cevap gelmediği. */
+function handleOpenBot(chat: Chat, j: Json) {
+  spoke[chat.id] = true;
+  const name = chat.bot?.name ?? "Bot";
+  const answer = typeof j.answer === "string" ? j.answer.trim() : "";
+  if (answer) appendAssistant(chat.id, answer);
+  if (j.state === "needs-person") return push(chat.id, { role: "error", text: `${name} senden onay ya da cevap bekliyor. OpenBot'u açıp orada cevapla.` });
+  if (j.state === "timed-out") return push(chat.id, { role: "error", text: `${name} bir saattir çalışıyor. Cevabı OpenBot'ta görebilirsin.` });
+  if (j.ok) return answer ? undefined : appendAssistant(chat.id, "Bitti (yazılı cevap yok).");
+  if (j.exitCode === 5) return push(chat.id, { role: "error", text: `${name} bulunamadı. OpenBot açık mı, botun "Local scripts" ayarı açık mı?` });
+  push(chat.id, { role: "error", text: String(j.error ?? `${name} işi bitiremedi (${j.status ?? "bilinmiyor"}).`) });
+}
+
 let listening = false;
 
 export async function startAgent() {
@@ -392,6 +480,7 @@ export async function startAgent() {
       }
       if (chat.provider === "claude") handleClaude(chatId, j);
       else if (chat.provider === "gemini") handleAntigravity(chatId, j);
+      else if (chat.provider === "openbot") handleOpenBot(chat, j);
       else handleCodex(chatId, j);
     }
     if (done) {

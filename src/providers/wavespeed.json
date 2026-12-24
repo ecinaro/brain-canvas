@@ -1,0 +1,204 @@
+{
+  "provider": "wavespeed",
+  "label": "WaveSpeed",
+  "docs": "https://wavespeed.ai/docs/llms.txt",
+  "topup": "https://wavespeed.ai/top-up",
+  "protocol": {
+    "key_env": "WAVESPEED_API_KEY",
+    "base": "https://api.wavespeed.ai",
+    "unit_usd": 1,
+    "ok": { "path": "/code", "value": 200 },
+    "submit": {
+      "path": "/api/v3/{model}",
+      "body": "flat",
+      "id": "/data/id"
+    },
+    "status": {
+      "path": "/api/v3/predictions/{id}/result",
+      "state": "/data/status",
+      "done": [ "completed" ],
+      "fail": [ "failed", "cancelled", "timeout", "deleted" ],
+      "running": [ "processing" ],
+      "error": "/data/error",
+      "outputs": [ "/data/outputs/*" ]
+    },
+    "upload": {
+      "kind": "ticket",
+      "url": "https://api.wavespeed.ai/api/v3/media/uploads",
+      "name": "filename",
+      "size": "size",
+      "type": "content_type",
+      "put_url": "/data/upload/url",
+      "put_headers": "/data/upload/headers",
+      "out": "/data/download_url"
+    },
+    "balance": { "path": "/api/v3/balance", "value": "/data/balance" }
+  },
+  "models": [],
+  "offers": {
+    "nano-banana-3": {
+      "model": "google/nano-banana-3/text-to-image",
+      "imageModel": "google/nano-banana-3/edit",
+      "images": { "mode": "list", "field": "images", "array": true, "max": 14 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "auto": null }
+        },
+        "resolution": {
+          "key": "resolution",
+          "values": { "1K": "1k", "2K": "2k", "4K": "4k", "8K": "8k" },
+          "only": [ "1K", "2K", "4K", "8K" ]
+        },
+        "output_format": {
+          "values": { "auto": null },
+          "only": [ "auto", "png", "jpeg" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "resolution" ],
+        "usd": { "1K": 0.036, "2K": 0.054, "4K": 0.108, "8K": 0.315 },
+        "perInputImage": 0.0018,
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "gpt-image-2-6": {
+      "model": "openai/gpt-image-2.6-flare/text-to-image",
+      "imageModel": "openai/gpt-image-2.6-flare/edit",
+      "images": { "mode": "list", "field": "images", "array": true, "max": 16 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "auto": null }
+        },
+        "resolution": {
+          "key": "resolution",
+          "values": { "1K": "1k", "2K": "2k", "4K": "4k" },
+          "only": [ "1K", "2K", "4K" ]
+        },
+        "quality": {
+          "values": { "auto": "medium" }
+        },
+        "output_format": {
+          "only": [ "png", "jpeg", "webp", "gif" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "quality", "resolution" ],
+        "usd": {
+          "low|1K": 0.027,
+          "low|2K": 0.054,
+          "low|4K": 0.09,
+          "medium|1K": 0.045,
+          "medium|2K": 0.09,
+          "medium|4K": 0.162,
+          "high|1K": 0.054,
+          "high|2K": 0.108,
+          "high|4K": 0.189,
+          "xhigh|1K": 0.099,
+          "xhigh|2K": 0.189,
+          "xhigh|4K": 0.342,
+          "max|1K": 0.225,
+          "max|2K": 0.423,
+          "max|4K": 0.765,
+          "auto|1K": 0.045,
+          "auto|2K": 0.09,
+          "auto|4K": 0.162
+        },
+        "perInputImage": 0.0135,
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "seedream-5-5": {
+      "model": "bytedance/seedream-v5.5",
+      "imageModel": "bytedance/seedream-v5.5/edit",
+      "images": { "mode": "list", "field": "images", "array": true, "max": 10 },
+      "map": {
+        "size": {
+          "key": "resolution",
+          "values": { "1K": "1k", "1.5K": "1.5k", "2K": "2k", "3K": "3k" },
+          "only": [ "1K", "1.5K", "2K", "3K" ]
+        }
+      },
+      "price": {
+        "per": "image",
+        "by": [ "size" ],
+        "usd": { "1K": 0.019, "1.5K": 0.019, "2K": 0.03325, "3K": 0.07505 },
+        "perInputImage": 0.0076,
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "kling-4-5": {
+      "model": "kwaivgi/kling-v4.5-preview/text-to-video",
+      "imageModel": "kwaivgi/kling-v4.5-preview/image-to-video",
+      "promptRequired": true,
+      "images": { "mode": "frames", "field": "image", "lastField": "last_image", "max": 2 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "auto": null }
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.0627, "1080p": 0.2337 },
+        "durationKey": "duration",
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "seedance-2-5": {
+      "model": "bytedance/seedance-2.5/text-to-video",
+      "imageModel": "bytedance/seedance-2.5/image-to-video",
+      "refModel": "bytedance/seedance-2.5/reference-to-video",
+      "promptRequired": true,
+      "images": { "mode": "frames", "field": "image", "lastField": "last_image", "max": 30, "refField": "reference_images" },
+      "map": {
+        "aspect_ratio": {
+          "values": { "adaptive": null },
+          "notWithFrames": true
+        },
+        "draft": {
+          "values": { "false": null },
+          "only": [ false ]
+        }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480p": 0.162, "720p": 0.324, "1080p": 0.81, "4k": 1.296 },
+        "durationKey": "duration",
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    },
+    "wan-3-0": {
+      "model": "alibaba/wan-3.0/text-to-video",
+      "imageModel": "alibaba/wan-3.0/image-to-video",
+      "promptRequired": true,
+      "images": { "mode": "frames", "field": "image", "lastField": "last_image", "max": 2 },
+      "map": {
+        "aspect_ratio": {
+          "values": { "adaptive": null }
+        },
+        "resolution": {
+          "key": "resolution",
+          "values": { "480P": "480p", "720P": "720p", "1080P": "1080p" },
+          "only": [ "480P", "720P", "1080P" ]
+        },
+        "audio": { "key": "generate_audio" }
+      },
+      "price": {
+        "per": "second",
+        "by": [ "resolution" ],
+        "usd": { "480P": 0.045, "720P": 0.09, "1080P": 0.18 },
+        "durationKey": "duration",
+        "exact": true,
+        "checked": "2026-12-23"
+      }
+    }
+  }
+}

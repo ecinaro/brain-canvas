@@ -10,7 +10,7 @@ import { mediaKindFor, type Kunye } from "../cards/cardTypes";
 import { ASSET_DRAG } from "../canvas/useDropPaste";
 import { assetUrl, isDesktop } from "../lib/backend";
 import { exportMedia } from "../lib/export";
-import { creditsToUsd } from "../providers/registry";
+import { creditsToUsd, providerLabel, usdText } from "../providers/registry";
 import { useCanvas } from "../store/canvasStore";
 import { toast } from "../ui/Toast";
 import { savePrompt } from "./library";
@@ -141,7 +141,8 @@ function Detail({ a, onTags, onClose }: { a: AssetRow; onTags: (t: string[]) => 
               <>
                 <span>Maliyet</span>
                 <b>
-                  {k.credits ?? `≈ ${k.estimate}`} kredi · ${creditsToUsd(Number(k.credits ?? k.estimate)).toFixed(3)}
+                  {k.credits == null && "≈ "}
+                  {usdText(creditsToUsd(Number(k.credits ?? k.estimate)))} · {providerLabel(k.provider)}
                 </b>
               </>
             )}

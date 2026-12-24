@@ -9,13 +9,17 @@ import type { ReactFlowInstance, XYPosition } from "@xyflow/react";
 import { CARD_SPECS, isCardKind, mediaKindFor, portOf, type CardData, type CardKind, type PortType } from "../cards/cardTypes";
 import { absPath, importUrl, isDesktop, type Asset } from "../lib/backend";
 import { findPrompts, placeTemplate, saveTemplate, savePrompt, useLibrary, loadLibrary } from "../library/library";
-import { creditsToUsd, getModel, MODELS, paramsWithDefaults } from "../providers/registry";
+import { useProviders } from "../providers/providerStore";
+import { allModels, creditsToUsd, getModel, loadCatalog, searchCatalog, manifests, paramsWithDefaults, providerLabel, takesMedia } from "../providers/registry";
 import { connectCards, useCanvas } from "../store/canvasStore";
+import { startChain } from "../store/chain";
+import { openTopup } from "../store/funds";
 import { prepare, requestRun, useJobs, isActive } from "../store/jobs";
 import type { CanvasNode, CardNode } from "../store/types";
 import { ask } from "../ui/Ask";
 import { toast } from "../ui/Toast";
 import { agentActivity } from "./agentStore";
+import { cheapest, declined, goToProject, listProjects, listProviders, quickRun, setPrepare, updatePrices } from "./produce";
 
 type Args = Record<string, unknown>;
 
@@ -51,12 +55,14 @@ function info(n: CanvasNode) {
   if (n.selected) out.secili = true;
   if (d.text) out.metin = d.text;
   if (d.rows) out.tablo = d.rows;
+  if (d.answer) out.cevap = d.answer;
   if (isCardKind(n.type) && CARD_SPECS[n.type].generator) {
     const m = getModel(d.model);
     out.model = d.model ?? null;
     out.model_adi = m?.label;
     out.ayarlar = m ? paramsWithDefaults(m, d.params) : d.params;
     out.adet = d.count ?? 1;
+    out.saglayici = d.provider ?? "en_ucuz";
     if (d.transparent) out.seffaf = true;
   }
   if (d.media) out.medya = { yol: absPath(d.media.path), tur: d.media.mime, ad: d.media.name };
@@ -82,6 +88,7 @@ export const describeCards = (list: string[]) =>
 export const TOOL_NAMES = new Set([
   "tuval_oku", "modeller", "kart_ekle", "duzenle", "bagla", "tasi", "kopyala", "sil", "uret",
   "maliyet_tahmini", "is_durumu", "disa_aktar", "prompt_kaydet", "prompt_bul", "sablon_kaydet", "sablon_ac",
+  "en_ucuz", "hizli_uret", "saglayicilar", "fiyat_yenile", "projeler", "proje_ac", "odeme_ac",
 ]);
 
 /** Boş bir yer bulur: tercih edilen noktadan sağa doğru çakışmayana kadar kayar. */
@@ -132,6 +139,7 @@ function applyEdits(id: string, a: Args) {
   if (a.ayarlar && typeof a.ayarlar === "object") patch.params = { ...((n.data as CardData).params ?? {}), ...(a.ayarlar as object) };
   if (num(a.adet) !== undefined) patch.count = Math.min(Math.max(Math.round(a.adet as number), 1), 8);
   if (typeof a.seffaf === "boolean") patch.transparent = a.seffaf;
+  if (str(a.saglayici) !== undefined) patch.provider = a.saglayici === "en_ucuz" ? undefined : a.saglayici;
   if (Object.keys(patch).length) useCanvas.getState().updateData(id, patch);
 }
 
@@ -147,7 +155,13 @@ function waitJobs(jobIds: string[]): Promise<unknown> {
         unsub();
         const cards = [...new Set(live.map((j) => j.cardId))];
         resolve({
-          durum: live.map((j) => ({ is: j.id, adim: j.step, hata: j.step === "error" ? j.message : undefined })),
+          durum: live.map((j) => ({
+            is: j.id,
+            adim: j.step,
+            dosyalar: j.files?.map(absPath),
+            dolar: j.credits != null ? Math.round(creditsToUsd(j.credits) * 10000) / 10000 : undefined,
+            hata: j.step === "error" ? j.message : undefined,
+          })),
           kartlar: cards.map((c) => {
             const n = useCanvas.getState().nodes.find((x) => x.id === c);
             return n ? info(n) : { id: c, silindi: true };
@@ -159,6 +173,16 @@ function waitJobs(jobIds: string[]): Promise<unknown> {
     window.setTimeout(check, 500);
   });
 }
+
+/** Bağlı sağlayıcıların bakiyesi, dolar. */
+const balances = () =>
+  Object.fromEntries(
+    Object.entries(useProviders.getState().states ?? {})
+      .filter(([, s]) => s.connected)
+      .map(([id, s]) => [providerLabel(id), s.balance_usd]),
+  );
+
+setPrepare((id) => prepare(node(id) as CardNode));
 
 const TOOLS: Record<string, (a: Args, by: string) => Promise<unknown> | unknown> = {
   tuval_oku: (a) => {
@@ -172,8 +196,11 @@ const TOOLS: Record<string, (a: Args, by: string) => Promise<unknown> | unknown>
     };
   },
 
-  modeller: (a) =>
-    MODELS.filter((m) => !a.tur || m.output === a.tur).map((m) => ({
+  modeller: async (a) => {
+    await loadCatalog();
+    const q = str(a.ara) as string | undefined;
+    const list = q ? [...allModels(), ...searchCatalog({ q })].filter((m) => !m.needs && q.toLowerCase().split(/\s+/).every((w) => `${m.label} ${m.vendor} ${m.id}`.toLowerCase().includes(w))).slice(0, 25) : allModels();
+    return list.filter((m) => !a.tur || m.output === a.tur).map((m) => ({
       id: m.id,
       ad: m.label,
       tur: m.output,
@@ -181,10 +208,12 @@ const TOOLS: Record<string, (a: Args, by: string) => Promise<unknown> | unknown>
       one_cikan: !!m.featured,
       yetenekler: m.caps,
       gorsel_girdi: m.images ? { en_fazla: m.images.max, zorunlu: !!m.images.required } : null,
+      video_girdi: takesMedia(m, "video") ? { zorunlu: !!m.video?.required } : null,
+      ses_girdi: takesMedia(m, "audio") ? { zorunlu: !!m.audio?.required } : null,
       ayarlar: m.params.filter((p) => !p.hidden).map((p) => ({ ad: p.key, secenekler: p.options, varsayilan: p.default, min: p.min, max: p.max })),
-      fiyat: m.price,
       not: m.note,
-    })),
+    }));
+  },
 
   kart_ekle: async (a) => {
     const kind = str(a.tur);
@@ -273,9 +302,19 @@ const TOOLS: Record<string, (a: Args, by: string) => Promise<unknown> | unknown>
   uret: async (a, by) => {
     const list = ids(a.idler);
     list.forEach(node);
+    if (a.zincir) {
+      if (list.length !== 1) throw new Error("Zincir tek kartla başlar: ilk kartın id'sini ver.");
+      const c = await startChain(list[0], by);
+      if (typeof c === "string") throw new Error(c);
+      if ("cancelled" in c) return declined(c);
+      if (!a.bekle) return { basladi: true, kartlar: c.cards, tahmini_dolar: c.usd, not: "Kartlar sırayla çalışır; tuval_oku ile bak." };
+      const end = await c.finished;
+      const left = useCanvas.getState().nodes.filter((n) => c.cards.includes(n.id));
+      return { basladi: true, bitti: end.ok, hata: end.error, kartlar: left.map(info) };
+    }
     const res = await requestRun(list, by);
     if (typeof res === "string") throw new Error(res);
-    if (!res) return { basladi: false, neden: "Kullanıcı onaylamadı" };
+    if ("cancelled" in res) return declined(res);
     if (a.bekle) return waitJobs(res.jobIds);
     return { basladi: true, isler: res.jobIds, not: "Bitince sonuçlar kartlara düşer; is_durumu ya da tuval_oku ile bak." };
   },
@@ -284,10 +323,10 @@ const TOOLS: Record<string, (a: Args, by: string) => Promise<unknown> | unknown>
     const rows = ids(a.idler).map((id) => {
       const p = prepare(node(id) as CardNode);
       if (!p) return { id, hata: "Model yok" };
-      return { id, model: p.m.label, adet: p.count, kredi: p.est.credits, dolar: Math.round(creditsToUsd(p.est.credits) * 100) / 100, kesin: p.est.exact, hata: p.req.error };
+      return { id, model: p.m.label, saglayici: p.pick?.label, adet: p.count, dolar: Math.round(creditsToUsd(p.est.credits) * 10000) / 10000, kesin: p.est.exact, hata: p.req.error };
     });
-    const total = rows.reduce((s, x) => s + ((x as { kredi?: number }).kredi ?? 0), 0);
-    return { kartlar: rows, toplam_kredi: Math.round(total * 10) / 10, toplam_dolar: Math.round(creditsToUsd(total) * 100) / 100, bakiye: useJobs.getState().credits };
+    const total = rows.reduce((s, x) => s + ((x as { dolar?: number }).dolar ?? 0), 0);
+    return { kartlar: rows, toplam_dolar: Math.round(total * 10000) / 10000, bakiyeler: balances() };
   },
 
   is_durumu: () => {
@@ -296,7 +335,7 @@ const TOOLS: Record<string, (a: Args, by: string) => Promise<unknown> | unknown>
       calisan: jobs.filter((j) => isActive(j.step) && j.step !== "queued").map((j) => ({ is: j.id, kart: j.cardId, model: j.label, adim: j.step })),
       bekleyen: jobs.filter((j) => j.step === "queued").map((j) => ({ is: j.id, kart: j.cardId, model: j.label })),
       biten: jobs.filter((j) => !isActive(j.step)).map((j) => ({ is: j.id, kart: j.cardId, adim: j.step, hata: j.message })),
-      kredi: useJobs.getState().credits,
+      bakiyeler: balances(),
     };
   },
 
@@ -341,12 +380,42 @@ const TOOLS: Record<string, (a: Args, by: string) => Promise<unknown> | unknown>
     const fresh = placeTemplate(t, at, vals);
     return { yeni: fresh };
   },
+
+  en_ucuz: (a) => cheapest(a),
+  saglayicilar: () => listProviders(),
+  fiyat_yenile: () => updatePrices(),
+  projeler: () => listProjects(),
+  odeme_ac: async (a) => {
+    const p = manifests().find((m) => [m.provider, m.label.toLowerCase()].includes((str(a.saglayici) ?? "").toLowerCase()));
+    if (!p) throw new Error(`Bilinmeyen sağlayıcı. Var olanlar: ${manifests().map((m) => m.provider).join(", ")}`);
+    await openTopup(p.provider);
+    return { acildi: p.topup, not: "Ödemeyi kullanıcı yapar." };
+  },
+  proje_ac: (a) => {
+    const name = str(a.ad)?.trim();
+    if (!name) throw new Error("ad gerekli");
+    return goToProject(name);
+  },
+  hizli_uret: (a, by) =>
+    quickRun(a, {
+      addCard: (x) => TOOLS.kart_ekle(x, "") as Promise<{ id: string }>,
+      run: (list) => requestRun(list, by),
+      wait: waitJobs,
+    }),
 };
 
 /** Ajanın adı (onay kartlarında görünür). */
 function sourceLabel(source: string) {
   if (source.startsWith("dış")) {
     const ua = source.split(":")[1] ?? "";
+    // bcanvas komutu botun adını yollar.
+    if (ua.startsWith("bcanvas-")) {
+      try {
+        return decodeURIComponent(ua.slice(8)) || "Bot";
+      } catch {
+        return "Bot";
+      }
+    }
     if (/claude/i.test(ua)) return "Claude Code";
     if (/codex|openai/i.test(ua)) return "Codex";
     if (/gemini|google/i.test(ua)) return "Gemini";
@@ -376,4 +445,5 @@ export async function startTools() {
       await invoke("mcp_reply", { id, ok: false, result: msg });
     }
   });
+  await invoke("tools_ready");
 }

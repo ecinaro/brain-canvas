@@ -3,6 +3,7 @@
 //! Veri klasörü düzeni:
 //!   <veri>/canvas.db
 //!   <veri>/Kütüphane/<Proje>/<YYYY-MM-DD>/Yüklenenler/<dosya>
+//!   <veri>/Kütüphane/<YYYY-MM-DD>/Yüklenenler/<dosya>   (günlük projeler)
 //! Veritabanında tüm dosya yolları veri klasörüne göre GÖRELİ tutulur;
 //! klasör taşınır ya da paylaşılırsa uygulama onu aynen açar.
 
@@ -23,6 +24,10 @@ pub struct AppConfig {
     pub backup_dir: Option<String>,
     /// Son yedeğin zamanı (YYYY-MM-DDTHH:MM:SS)
     pub last_backup: Option<String>,
+    /// Kurulum ekranı bir kez gösterildi
+    pub setup_done: bool,
+    /// Kullanıcının eklediği CLI'lar
+    pub custom_clis: Vec<crate::clis::Cli>,
 }
 
 #[derive(Serialize, Clone)]
@@ -272,6 +277,50 @@ pub fn create_project(conn: &Connection, data_dir: &Path, name: &str) -> Result<
     )
     .map_err(err)?;
     Ok(Project { id, name: name.into(), dir_name, created_at: t.clone(), updated_at: t })
+}
+
+/// Günlük projenin klasör adı tarihtir (YYYY-MM-DD).
+pub fn is_daily(dir_name: &str) -> bool {
+    dir_name.len() == 10 && chrono::NaiveDate::parse_from_str(dir_name, "%Y-%m-%d").is_ok()
+}
+
+/// Bugünün projesini döner, yoksa açar. Hiç kullanılmamış eski günlük projeler listeyi kalabalıklaştırmasın diye silinir.
+pub fn daily_project(conn: &Connection, data_dir: &Path) -> Result<Project, String> {
+    daily_project_for(conn, data_dir, &Local::now().format("%Y-%m-%d").to_string())
+}
+
+fn daily_project_for(conn: &Connection, data_dir: &Path, today: &str) -> Result<Project, String> {
+    let all = list_projects(conn)?;
+    if let Some(p) = all.iter().find(|p| p.dir_name == today) {
+        return Ok(p.clone());
+    }
+    for p in all.iter().filter(|p| is_daily(&p.dir_name)) {
+        let used: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM assets WHERE project_id = ?1) OR EXISTS(SELECT 1 FROM jobs WHERE project_id = ?1)
+                     OR EXISTS(SELECT 1 FROM chats WHERE project_id = ?1)",
+                params![p.id],
+                |r| r.get(0),
+            )
+            .map_err(err)?;
+        let blank = load_canvas(conn, &p.id)?
+            .map(|d| serde_json::from_str::<serde_json::Value>(&d).is_ok_and(|v| v["nodes"].as_array().is_some_and(|a| a.is_empty())))
+            .unwrap_or(true);
+        // remove_dir sadece boş klasörü siler; içinde bir şey varsa proje de kalır.
+        let dir = data_dir.join(LIBRARY).join(&p.dir_name);
+        if !used && blank && p.name == p.dir_name && (!dir.exists() || fs::remove_dir(&dir).is_ok()) {
+            conn.execute("DELETE FROM projects WHERE id = ?1", params![p.id]).map_err(err)?;
+        }
+    }
+    let dir = data_dir.join(LIBRARY).join(today);
+    fs::create_dir_all(&dir).map_err(err)?;
+    let (id, t) = (uuid::Uuid::new_v4().to_string(), now());
+    conn.execute(
+        "INSERT INTO projects(id, name, dir_name, created_at, updated_at) VALUES (?1, ?2, ?2, ?3, ?3)",
+        params![id, today, t],
+    )
+    .map_err(err)?;
+    Ok(Project { id, name: today.into(), dir_name: today.into(), created_at: t.clone(), updated_at: t })
 }
 
 pub fn rename_project(conn: &Connection, id: &str, name: &str) -> Result<(), String> {
@@ -568,6 +617,10 @@ pub fn ext_from_mime(mime: &str) -> &'static str {
         "audio/mpeg" => "mp3",
         "audio/wav" | "audio/x-wav" => "wav",
         "audio/ogg" => "ogg",
+        "audio/mp4" => "m4a",
+        "audio/flac" => "flac",
+        "video/x-matroska" => "mkv",
+        "image/bmp" => "bmp",
         _ => "bin",
     }
 }
@@ -599,7 +652,12 @@ pub fn store_bytes_in(
 ) -> Result<Asset, String> {
     let dir = project_dir(conn, project_id)?;
     let date = Local::now().format("%Y-%m-%d").to_string();
-    let rel_dir = Path::new(LIBRARY).join(&dir).join(&date).join(sanitize(subdir));
+    let mut rel_dir = Path::new(LIBRARY).join(&dir);
+    // Günlük projenin klasörü zaten tarih; ikinci bir tarih klasörü açma.
+    if !is_daily(&dir) {
+        rel_dir = rel_dir.join(&date);
+    }
+    let rel_dir = rel_dir.join(sanitize(subdir));
     fs::create_dir_all(data_dir.join(&rel_dir)).map_err(err)?;
 
     let mime = mime
@@ -686,6 +744,46 @@ pub fn save_kunye(conn: &Connection, asset_id: &str, k: &Kunye) -> Result<(), St
     )
     .map_err(err)?;
     Ok(())
+}
+
+/* ---------- Harcama özeti ---------- */
+
+/// Bir sağlayıcıya bu ay giden tutar (kredi; 1 kredi = 0,005 $).
+#[derive(Serialize, Debug, Default, PartialEq)]
+pub struct Spend {
+    pub provider: String,
+    pub today: f64,
+    pub month: f64,
+    /// Bu ayki iş sayısı
+    pub jobs: i64,
+    /// Gerçek tutarı bildirilmeyen, tahminle sayılan iş
+    pub estimated: i64,
+    /// Ne tutarı ne tahmini bilinen iş (toplama girmez)
+    pub unknown: i64,
+}
+
+/// `day`: YYYY-MM-DD. Çok dosyalı iş bir kez sayılır (tahmin iş başına, gerçek tutar dosyalara bölünmüş durur).
+pub fn spending(conn: &Connection, day: &str) -> Result<Vec<Spend>, String> {
+    let mut st = conn
+        .prepare(
+            "SELECT provider, SUM(CASE WHEN d >= ?1 THEN COALESCE(real, est, 0) ELSE 0 END), SUM(COALESCE(real, est, 0)), COUNT(*),
+                    SUM(real IS NULL AND est IS NOT NULL), SUM(real IS NULL AND est IS NULL)
+             FROM (SELECT provider, MIN(created_at) d, MAX(estimate) est,
+                          CASE WHEN COUNT(credits) = COUNT(*) THEN SUM(credits) END real
+                   FROM kunye WHERE created_at >= ?2 GROUP BY job_id, provider)
+             GROUP BY provider ORDER BY 3 DESC, provider",
+        )
+        .map_err(err)?;
+    let rows = st
+        .query_map(params![day, format!("{}-01", &day[..7])], |r| {
+            Ok(Spend { provider: r.get(0)?, today: r.get(1)?, month: r.get(2)?, jobs: r.get(3)?, estimated: r.get(4)?, unknown: r.get(5)? })
+        })
+        .map_err(err)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(err)
+}
+
+pub fn spending_now(conn: &Connection) -> Result<Vec<Spend>, String> {
+    spending(conn, &Local::now().format("%Y-%m-%d").to_string())
 }
 
 /* ---------- İşler ---------- */
@@ -803,6 +901,53 @@ mod tests {
         assert!(a.rel_path.ends_with("-foto.png"));
         assert_eq!(a.kind, "image");
         assert!(dir.join(&a.rel_path).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn spending_counts_jobs_once() {
+        let dir = std::env::temp_dir().join(format!("bc-harcama-{}", uuid::Uuid::new_v4()));
+        let conn = open_db(&dir).unwrap();
+        let p = create_project(&conn, &dir, "Harcama").unwrap();
+        let add = |job: &str, provider: &str, credits: Option<f64>, estimate: Option<f64>, at: &str| {
+            let a = store_bytes(&conn, &dir, &p.id, "a.png", None, b"x", "t").unwrap();
+            let k = Kunye { job_id: job.into(), provider: provider.into(), credits, estimate, ..Default::default() };
+            save_kunye(&conn, &a.id, &k).unwrap();
+            conn.execute("UPDATE kunye SET created_at = ?2 WHERE asset_id = ?1", params![a.id, at]).unwrap();
+        };
+        add("1", "kie", Some(5.0), Some(12.0), "2026-03-10T09:00:00"); // iki dosyalı iş: 5 + 5
+        add("1", "kie", Some(5.0), Some(12.0), "2026-03-10T09:00:01");
+        add("2", "poyo", None, Some(8.0), "2026-03-02T09:00:00"); // iki dosya, tahmin bir kez
+        add("2", "poyo", None, Some(8.0), "2026-03-02T09:00:01");
+        add("3", "poyo", None, None, "2026-03-10T10:00:00");
+        add("4", "kie", Some(99.0), None, "2026-02-28T23:59:59"); // geçen ay
+        let got = spending(&conn, "2026-03-10").unwrap();
+        let s = |provider: &str, today, month, jobs, estimated, unknown| Spend { provider: provider.into(), today, month, jobs, estimated, unknown };
+        assert_eq!(got, [s("kie", 10.0, 10.0, 1, 0, 0), s("poyo", 0.0, 8.0, 2, 1, 1)]);
+        assert!(spending(&conn, "2026-04-01").unwrap().is_empty());
+        drop(conn);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn daily_projects() {
+        let dir = std::env::temp_dir().join(format!("bc-gun-{}", uuid::Uuid::new_v4()));
+        let conn = open_db(&dir).unwrap();
+        let a = daily_project_for(&conn, &dir, "2026-01-01").unwrap();
+        assert_eq!(daily_project_for(&conn, &dir, "2026-01-01").unwrap().id, a.id);
+        // Boş kalan gün silinir
+        let b = daily_project_for(&conn, &dir, "2026-01-02").unwrap();
+        assert_eq!(list_projects(&conn).unwrap().len(), 1);
+        // Kullanılan gün kalır; dosya tarih klasörüne tek kez girer
+        let f = store_bytes(&conn, &dir, &b.id, "a.png", None, b"x", "drop").unwrap();
+        assert!(f.rel_path.starts_with("Kütüphane/2026-01-02/Yüklenenler/"), "{}", f.rel_path);
+        daily_project_for(&conn, &dir, "2026-01-03").unwrap();
+        assert_eq!(list_projects(&conn).unwrap().len(), 2);
+        // Adı tarihe benzemeyen projeye dokunulmaz
+        create_project(&conn, &dir, "Marka işi").unwrap();
+        daily_project_for(&conn, &dir, "2026-01-04").unwrap();
+        assert!(list_projects(&conn).unwrap().iter().any(|p| p.name == "Marka işi"));
+        assert!(!is_daily("DENEME") && !is_daily("2026-13-40"));
         let _ = fs::remove_dir_all(&dir);
     }
 }

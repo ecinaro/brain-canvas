@@ -1,7 +1,11 @@
 mod agent;
 mod backup;
+mod clis;
+mod eleven;
 mod jobs;
 mod mcp;
+mod openbot;
+mod providers;
 mod share;
 mod storage;
 
@@ -47,7 +51,7 @@ fn submit_jobs(app: AppHandle, store: State<Store>, specs: Vec<jobs::JobSpec>) -
     Ok(())
 }
 
-/// Sırada bekleyen işi iptal eder (gönderilmiş iş Kie AI'de sürer, iptal edilemez).
+/// Sırada bekleyen işi iptal eder (gönderilmiş iş sağlayıcıda sürer, iptal edilemez).
 #[tauri::command]
 fn cancel_job(queue: State<jobs::Queue>, id: String) {
     queue.cancelled.lock().unwrap().insert(id);
@@ -58,14 +62,118 @@ fn set_concurrency(queue: State<jobs::Queue>, n: usize) {
     jobs::set_limit(&queue, n);
 }
 
+#[derive(Serialize)]
+struct ProviderState {
+    connected: bool,
+    balance_usd: Option<f64>,
+    error: Option<String>,
+    /// Bakiye yerine gösterilecek kota (ör. "53.854 karakter")
+    note: Option<String>,
+}
+
+/// Her sağlayıcının anahtarı var mı ve bakiyesi ne kadar (hepsi aynı anda sorulur).
 #[tauri::command]
-async fn kie_credits() -> Result<f64, String> {
-    jobs::credits().await
+async fn provider_states(app: AppHandle) -> Result<HashMap<String, ProviderState>, String> {
+    let tasks: Vec<_> = providers::all(&cfg_dir(&app)?)
+        .into_iter()
+        .map(|m| {
+            tauri::async_runtime::spawn(async move {
+                if m.provider == "elevenlabs" {
+                    let st = match eleven::state().await {
+                        None => ProviderState { connected: false, balance_usd: None, error: None, note: None },
+                        Some(Err(e)) => ProviderState { connected: !e.contains("geçersiz"), balance_usd: None, error: Some(e), note: None },
+                        Some(Ok(left)) => ProviderState { connected: true, balance_usd: None, error: None, note: left.map(|n| format!("{n} karakter")) },
+                    };
+                    return (m.provider, st);
+                }
+                if m.key().is_err() {
+                    return (m.provider, ProviderState { connected: false, balance_usd: None, error: None, note: None });
+                }
+                // Geçersiz anahtar "bağlı değil" sayılır: en ucuz seçimi oraya iş yollamasın.
+                let st = match m.balance_usd().await {
+                    Ok(balance_usd) => ProviderState { connected: true, balance_usd, error: None, note: None },
+                    Err(providers::ReqError::BadKey(e)) => ProviderState { connected: false, balance_usd: None, error: Some(e), note: None },
+                    Err(e) => ProviderState { connected: true, balance_usd: None, error: Some(e.msg()), note: None },
+                };
+                (m.provider, st)
+            })
+        })
+        .collect();
+    let mut out = HashMap::new();
+    for t in tasks {
+        let (id, st) = t.await.map_err(storage::err)?;
+        out.insert(id, st);
+    }
+    Ok(out)
+}
+
+/// Kullanıcının eklediği bağlayıcı dosyaları (ayar klasörü/connectors).
+#[tauri::command]
+fn custom_connectors(app: AppHandle) -> Result<serde_json::Value, String> {
+    let dir = cfg_dir(&app)?;
+    let c = providers::custom(&dir);
+    Ok(serde_json::json!({ "dir": providers::connectors_dir(&dir), "manifests": c.manifests, "errors": c.errors }))
+}
+
+#[tauri::command]
+async fn live_prices(app: AppHandle, force: bool) -> Result<providers::LivePrices, String> {
+    Ok(providers::live_prices(&cfg_dir(&app)?, force).await)
+}
+
+#[tauri::command]
+fn daily_project(store: State<Store>) -> Result<Project, String> {
+    with_db(&store, |c, d| storage::daily_project(c, d))
+}
+
+/// Sağlayıcının ödeme sayfasını kullanıcının varsayılan tarayıcısında açar. Adres sadece bağlayıcı tanımından gelir.
+#[tauri::command]
+fn open_topup(app: AppHandle, provider: String) -> Result<(), String> {
+    let url = providers::find(&cfg_dir(&app)?, &provider)?.topup.ok_or("Bu sağlayıcının ödeme sayfası tanımlı değil")?;
+    if !url.starts_with("https://") || !url.chars().all(|c| c.is_ascii_alphanumeric() || "-._~:/?#=&%+".contains(c)) {
+        return Err("Geçersiz adres".into());
+    }
+    let (exe, args): (&str, Vec<&str>) = if cfg!(windows) {
+        ("rundll32", vec!["url.dll,FileProtocolHandler", &url])
+    } else if cfg!(target_os = "macos") {
+        ("open", vec![&url])
+    } else {
+        ("xdg-open", vec![&url])
+    };
+    std::process::Command::new(exe).args(args).spawn().map(|_| ()).map_err(storage::err)
+}
+
+/// Yönlendirme kartı çıkınca pencereyi öne getirir.
+#[tauri::command]
+fn bring_front(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+/// Onay bekleyen iş var: görev çubuğunda dikkat çeker, odağı almaz.
+#[tauri::command]
+fn flash_window(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.request_user_attention(Some(tauri::UserAttentionType::Critical));
+    }
+}
+
+/// Arayüz araç çağrılarını dinliyor (proje açık).
+#[tauri::command]
+fn tools_ready(bridge: State<mcp::Bridge>) {
+    bridge.ready.store(true, Ordering::SeqCst);
 }
 
 #[tauri::command]
 fn unapplied_jobs(store: State<Store>, project_id: String) -> Result<Vec<JobRow>, String> {
     with_db(&store, |c, _| storage::unapplied_jobs(c, &project_id))
+}
+
+/// Bugün ve bu ay hangi sağlayıcıya ne kadar gitti.
+#[tauri::command]
+fn spending(store: State<Store>) -> Result<Vec<storage::Spend>, String> {
+    with_db(&store, |c, _| storage::spending_now(c))
 }
 
 #[tauri::command]
@@ -159,10 +267,11 @@ async fn agent_send(
     chat_id: String,
     provider: String,
     prompt: String,
+    model: Option<String>,
     resume: Option<String>,
 ) -> Result<(), String> {
     let data_dir = app.state::<Store>().data_dir.lock().unwrap().clone();
-    tauri::async_runtime::spawn_blocking(move || agent::send(&app, &chat_id, &provider, &prompt, resume, data_dir))
+    tauri::async_runtime::spawn_blocking(move || agent::send(&app, &chat_id, &provider, &prompt, model.as_deref(), resume, data_dir))
         .await
         .map_err(storage::err)?
 }
@@ -175,14 +284,23 @@ async fn register_bot(bridge: State<'_, mcp::Bridge>, provider: String) -> Resul
         .map_err(storage::err)?
 }
 
+/// OpenBot'ta konuşulabilen botlar.
 #[tauri::command]
-fn agent_stop(app: AppHandle, chat_id: String) {
-    agent::stop(&app, &chat_id);
+async fn openbot_status() -> Result<openbot::Status, String> {
+    tauri::async_runtime::spawn_blocking(openbot::status).await.map_err(storage::err)
+}
+
+/// Seçilen OpenBot botuna tuvali kullanmayı öğretir (kalıcı talimatına bölüm ekler).
+#[tauri::command]
+async fn openbot_connect(app: AppHandle, id: String) -> Result<String, String> {
+    let data = app.state::<Store>().data_dir.lock().unwrap().clone().ok_or("Veri klasörü seçilmedi")?;
+    let cfg = cfg_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || openbot::connect(&id, &data, &cfg)).await.map_err(storage::err)?
 }
 
 #[tauri::command]
-async fn cli_status() -> Vec<agent::CliStatus> {
-    tauri::async_runtime::spawn_blocking(agent::status).await.unwrap_or_default()
+fn agent_stop(app: AppHandle, chat_id: String) {
+    agent::stop(&app, &chat_id);
 }
 
 #[tauri::command]
@@ -339,31 +457,24 @@ fn import_package(store: State<Store>, path: String) -> Result<Project, String> 
 
 /* ---------- Aşama 3: ilk açılış kurulumu ---------- */
 
-const KEYS: [&str; 2] = ["KIE_API_KEY", "ELEVENLABS_API_KEY"];
-
-fn key_present(name: &str) -> bool {
-    if std::env::var(name).map(|v| !v.trim().is_empty()).unwrap_or(false) {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        if let Ok(env) = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey("Environment") {
-            return env.get_value::<String, _>(name).map(|v| !v.trim().is_empty()).unwrap_or(false);
-        }
-    }
-    false
+/// Kaydedilebilen anahtarlar: tüm sağlayıcılar + ElevenLabs.
+fn key_names(app: &AppHandle) -> Result<Vec<String>, String> {
+    let mut v: Vec<String> = providers::all(&cfg_dir(app)?).into_iter().map(|m| m.protocol.key_env).collect();
+    v.sort();
+    v.dedup();
+    Ok(v)
 }
 
 /// Hangi anahtarlar kayıtlı (değerleri asla dönmez).
 #[tauri::command]
-fn key_status() -> HashMap<String, bool> {
-    KEYS.iter().map(|k| (k.to_string(), key_present(k))).collect()
+fn key_status(app: AppHandle) -> Result<HashMap<String, bool>, String> {
+    Ok(key_names(&app)?.into_iter().map(|k| { let v = providers::read_key(&k).is_some(); (k, v) }).collect())
 }
 
 /// Anahtarı Windows kullanıcı ortamına yazar (veri klasörüne, pakete ve depoya asla yazılmaz).
 #[tauri::command]
-fn set_key(name: String, value: String) -> Result<(), String> {
-    if !KEYS.contains(&name.as_str()) {
+fn set_key(app: AppHandle, name: String, value: String) -> Result<(), String> {
+    if !key_names(&app)?.contains(&name) {
         return Err("Bilinmeyen anahtar".into());
     }
     let v = value.trim();
@@ -382,33 +493,71 @@ fn set_key(name: String, value: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Eksik CLI'ı kurar: Claude Code ve Codex npm ile, Antigravity CLI winget ile.
+/// Bütün markaların CLI'ları: kurulu mu, hesap bağlı mı.
 #[tauri::command]
-async fn install_cli(provider: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let (exe, args): (&str, Vec<&str>) = match provider.as_str() {
-            "claude" => ("npm", vec!["install", "-g", "@anthropic-ai/claude-code"]),
-            "codex" => ("npm", vec!["install", "-g", "@openai/codex"]),
-            "gemini" => ("winget", vec!["install", "-e", "--id", "Google.AntigravityCLI", "--accept-source-agreements", "--accept-package-agreements"]),
-            _ => return Err("Bilinmeyen CLI".to_string()),
-        };
-        let path = agent::which(exe).ok_or_else(|| {
-            if exe == "npm" { "Node.js (npm) kurulu değil: nodejs.org".to_string() } else { "winget bulunamadı".to_string() }
-        })?;
-        let mut cmd = std::process::Command::new(path);
-        cmd.args(&args);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000);
-        }
-        let out = cmd.output().map_err(storage::err)?;
-        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-        let tail: String = text.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
-        if out.status.success() { Ok(tail) } else { Err(tail) }
-    })
-    .await
-    .map_err(storage::err)?
+async fn cli_states(app: AppHandle) -> Result<Vec<clis::CliState>, String> {
+    let custom = storage::read_config(&cfg_dir(&app)?).custom_clis;
+    tauri::async_runtime::spawn_blocking(move || clis::states(custom)).await.map_err(storage::err)
+}
+
+fn find_cli(app: &AppHandle, id: &str) -> Result<clis::Cli, String> {
+    let custom = storage::read_config(&cfg_dir(app)?).custom_clis;
+    clis::catalog().into_iter().chain(custom).find(|c| c.id == id).ok_or_else(|| "Bilinmeyen CLI".into())
+}
+
+/// Eksik CLI'ı kurar (sadece hazır listedeki resmi paketler).
+#[tauri::command]
+async fn install_cli(app: AppHandle, id: String) -> Result<String, String> {
+    let c = find_cli(&app, &id)?;
+    tauri::async_runtime::spawn_blocking(move || clis::install(&c)).await.map_err(storage::err)?
+}
+
+/// Hesap bağlama: CLI'ın kendi giriş komutunu yeni bir pencerede açar.
+#[tauri::command]
+fn cli_login(app: AppHandle, id: String) -> Result<(), String> {
+    clis::open_login(&find_cli(&app, &id)?)
+}
+
+#[tauri::command]
+fn add_cli(app: AppHandle, label: String, exe: String, login: String) -> Result<(), String> {
+    let c = clis::custom(&label, &exe, &login)?;
+    if clis::catalog().iter().any(|x| x.exe == c.exe) {
+        return Err("Bu araç zaten listede.".into());
+    }
+    let dir = cfg_dir(&app)?;
+    let mut cfg = storage::read_config(&dir);
+    cfg.custom_clis.retain(|x| x.id != c.id);
+    cfg.custom_clis.push(c);
+    storage::write_config(&dir, &cfg)
+}
+
+#[tauri::command]
+fn remove_cli(app: AppHandle, id: String) -> Result<(), String> {
+    let dir = cfg_dir(&app)?;
+    let mut cfg = storage::read_config(&dir);
+    cfg.custom_clis.retain(|x| x.id != id);
+    storage::write_config(&dir, &cfg)
+}
+
+/// Abonelikteki yapay zekâ modelleri, en ucuzu başta.
+#[tauri::command]
+async fn agent_models(provider: String) -> Vec<clis::Model> {
+    tauri::async_runtime::spawn_blocking(move || clis::models(&provider)).await.unwrap_or_default()
+}
+
+/// LLM kartı: tek seferlik soru.
+#[tauri::command]
+async fn llm_ask(app: AppHandle, card: String, provider: String, model: Option<String>, prompt: String, images: Vec<String>) -> Result<String, String> {
+    let dir = app.state::<Store>().data_dir.lock().unwrap().clone().ok_or("Veri klasörü seçilmedi")?;
+    let images: Vec<PathBuf> = images.iter().map(|r| dir.join(r)).collect();
+    tauri::async_runtime::spawn_blocking(move || clis::ask(&app.state::<agent::Agents>(), &card, &provider, model.as_deref(), &prompt, &images))
+        .await
+        .map_err(storage::err)?
+}
+
+#[tauri::command]
+async fn eleven_voices() -> Result<Vec<eleven::Voice>, String> {
+    eleven::voices().await
 }
 
 #[derive(Serialize)]
@@ -416,6 +565,21 @@ struct Setup {
     data_dir: Option<String>,
     suggestions: Vec<Suggestion>,
     lock_warning: Option<String>,
+    /// Kurulum ekranı daha önce gösterildi ya da zaten anahtar var: bir daha kendiliğinden çıkmaz
+    setup_done: bool,
+}
+
+fn setup_done(app: &AppHandle) -> bool {
+    let Ok(dir) = cfg_dir(app) else { return true };
+    storage::read_config(&dir).setup_done || providers::all(&dir).iter().any(|m| m.key().is_ok())
+}
+
+#[tauri::command]
+fn mark_setup_done(app: AppHandle) -> Result<(), String> {
+    let dir = cfg_dir(&app)?;
+    let mut cfg = storage::read_config(&dir);
+    cfg.setup_done = true;
+    storage::write_config(&dir, &cfg)
 }
 
 fn with_db<T>(store: &State<Store>, f: impl FnOnce(&Connection, &PathBuf) -> Result<T, String>) -> Result<T, String> {
@@ -448,7 +612,8 @@ fn get_setup(app: AppHandle, store: State<Store>) -> Result<Setup, String> {
         }
     }
     let data_dir = store.data_dir.lock().unwrap().as_ref().map(|d| d.display().to_string());
-    Ok(Setup { data_dir, suggestions, lock_warning })
+    let setup_done = setup_done(&app);
+    Ok(Setup { data_dir, suggestions, lock_warning, setup_done })
 }
 
 #[tauri::command]
@@ -462,7 +627,8 @@ fn choose_data_dir(app: AppHandle, store: State<Store>, path: String) -> Result<
     let mut cfg = storage::read_config(&cfg_dir);
     cfg.data_dir = Some(path.clone());
     storage::write_config(&cfg_dir, &cfg)?;
-    Ok(Setup { data_dir: Some(path), suggestions: vec![], lock_warning })
+    let setup_done = setup_done(&app);
+    Ok(Setup { data_dir: Some(path), suggestions: vec![], lock_warning, setup_done })
 }
 
 #[tauri::command]
@@ -631,6 +797,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_setup,
             choose_data_dir,
+            mark_setup_done,
             list_projects,
             create_project,
             rename_project,
@@ -643,8 +810,16 @@ pub fn run() {
             submit_jobs,
             cancel_job,
             set_concurrency,
-            kie_credits,
+            provider_states,
+            custom_connectors,
+            live_prices,
+            daily_project,
+            tools_ready,
+            open_topup,
+            bring_front,
+            flash_window,
             unapplied_jobs,
+            spending,
             mark_jobs_applied,
             resume_jobs,
             export_asset,
@@ -652,6 +827,8 @@ pub fn run() {
             mcp_info,
             agent_send,
             agent_stop,
+            openbot_status,
+            openbot_connect,
             register_bot,
             pending_link,
             backup_status,
@@ -663,7 +840,13 @@ pub fn run() {
             key_status,
             set_key,
             install_cli,
-            cli_status,
+            cli_states,
+            cli_login,
+            add_cli,
+            remove_cli,
+            agent_models,
+            llm_ask,
+            eleven_voices,
             list_skills,
             list_chats,
             save_chat,

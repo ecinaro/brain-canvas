@@ -584,6 +584,102 @@
   gap: 4px;
 }
 
+.model-price small {
+  display: block;
+  color: var(--text-3);
+  font-size: 9.5px;
+  font-weight: 400;
+  text-align: right;
+}
+
+/* "N firma" toggle under the model, and the folded provider list it opens */
+.model-firms {
+  grid-column: 1 / span 2;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(140, 140, 140, 0.25);
+  color: var(--text-3);
+  font-size: 9.5px;
+  cursor: pointer;
+}
+
+.model-firms:hover,
+.model-firms.is-on {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.model-firms.is-on svg {
+  transform: rotate(180deg);
+}
+
+.model-offers {
+  grid-column: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 10.5px;
+}
+
+.model-offer {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.model-offer:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.model-offers .is-best {
+  color: #e6e6ea;
+  font-weight: 700;
+}
+
+.model-offers .is-off {
+  opacity: 0.55;
+}
+
+/* Pin: hidden until hover, always visible once pinned */
+.model-pin {
+  display: inline-flex;
+  margin-left: 6px;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--text-3);
+  vertical-align: middle;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.model-item:hover .model-pin,
+.model-pin.is-on {
+  opacity: 1;
+}
+
+.model-pin:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+.model-pin.is-on {
+  color: #e6e6ea;
+}
+
+.model-pin.is-on svg {
+  fill: currentColor;
+}
+
 .model-caps i {
   padding: 0 5px;
   border-radius: 4px;
@@ -636,4 +732,105 @@
   max-height: 120px;
   overflow-y: auto;
   white-space: pre-wrap;
+}
+
+/* Fiyat tıklanınca sağlayıcı listesi açılır */
+button.gen-cost {
+  background: none;
+  border: 0;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+button.gen-cost:hover {
+  color: var(--text);
+}
+.model-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.gen-voice select {
+  max-width: 190px;
+}
+.gen-text input {
+  width: 90px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+/* LLM kartı */
+.llm-answer {
+  position: relative;
+  flex: 1;
+  min-height: 60px;
+  margin: 10px 12px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.llm-copy {
+  position: sticky;
+  float: right;
+  bottom: 0;
+}
+
+/* Model menüsü: arama ve bütün modeller */
+.model-search {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin: -8px -8px 4px;
+  padding: 8px;
+  background: #1f1f22;
+}
+.model-search .ask-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.model-menu {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.model-from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 2px 6px 6px;
+}
+.model-more {
+  width: 100%;
+  justify-content: center;
+  margin: 6px 0 2px;
+}
+
+/* ---------- Zincir ---------- */
+.chain-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.chain-wait {
+  flex: none;
+  padding: 5px 10px;
+  color: var(--text-2);
+  font-size: 11px;
+  text-align: center;
+}
+.model-fits {
+  margin-top: 6px;
 }

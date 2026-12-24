@@ -1,0 +1,15 @@
+[
+  { "id": "claude", "label": "Claude Code", "group": "ajan", "exe": "claude", "npm": "@anthropic-ai/claude-code", "login": "claude auth login", "status": ["auth", "status"] },
+  { "id": "gemini", "label": "Antigravity (Gemini)", "group": "ajan", "exe": "agy", "winget": "Google.AntigravityCLI", "login": "agy login", "status": ["models"] },
+  { "id": "codex", "label": "Codex (ChatGPT)", "group": "ajan", "exe": "codex", "npm": "@openai/codex", "login": "codex login", "status": ["login", "status"] },
+  { "id": "higgsfield", "label": "Higgsfield", "group": "uretim", "exe": "higgsfield", "npm": "@higgsfield/cli", "login": "higgsfield auth login", "status": ["account", "status", "--json"] },
+  { "id": "elevenlabs", "label": "ElevenLabs", "group": "uretim", "exe": "elevenlabs", "npm": "@elevenlabs/cli", "login": "elevenlabs auth login", "status": ["auth", "status", "--format", "json"] },
+  { "id": "poyo", "label": "PoYo AI", "group": "uretim", "exe": "poyo", "npm": "@poyoapi/cli", "login": "poyo auth login", "status": ["auth", "status"] },
+  { "id": "apipod", "label": "APIPod", "group": "uretim", "exe": "apipod", "npm": "apipod", "login": "apipod auth login", "status": ["auth", "status", "--json"] },
+  { "id": "atlas", "label": "Atlas Cloud", "group": "uretim", "exe": "atlas", "npm": "atlascloud-cli", "login": "atlas auth login", "status": ["auth", "status", "--json"] },
+  { "id": "wavespeed", "label": "WaveSpeed", "group": "uretim", "exe": "wavespeed", "npm": "@wavespeed/cli", "login": "wavespeed login", "status": ["status"] },
+  { "id": "pixverse", "label": "PixVerse", "group": "uretim", "exe": "pixverse", "npm": "pixverse", "login": "pixverse auth login", "status": ["auth", "status"] },
+  { "id": "minimax", "label": "MiniMax (Hailuo)", "group": "uretim", "exe": "mmx", "npm": "mmx-cli", "login": "mmx auth login", "status": ["auth", "status"] },
+  { "id": "runway", "label": "Runway", "group": "uretim", "exe": "runway", "npm": "@runwayml/cli", "login": "runway auth login", "status": [] },
+  { "id": "hedra", "label": "Hedra", "group": "uretim", "exe": "hedra-cli", "npm": "@hedra/cli", "login": "hedra-cli auth login", "status": ["auth", "status"] }
+]

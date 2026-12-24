@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "BRAIN CANVAS",
-  "version": "0.1.0",
+  "version": "0.2.6",
   "identifier": "com.braincanvas.app",
   "build": {
     "frontendDist": "../dist",

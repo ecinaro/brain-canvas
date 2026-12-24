@@ -2,6 +2,25 @@
   "provider": "kie",
   "label": "Kie AI",
   "docs": "https://docs.kie.ai",
+  "topup": "https://kie.ai/billing",
+  "protocol": {
+    "key_env": "KIE_API_KEY",
+    "base": "https://api.kie.ai",
+    "unit_usd": 0.005,
+    "ok": { "path": "/code", "value": 200 },
+    "submit": { "path": "/api/v1/jobs/createTask", "body": "wrapped", "id": "/data/taskId" },
+    "status": {
+      "path": "/api/v1/jobs/recordInfo?taskId={id}", "state": "/data/state",
+      "done": ["success"], "fail": ["fail"], "running": ["generating"], "error": "/data/failMsg",
+      "parse": "/data/resultJson", "outputs": ["/resultUrls/*", "/data/response/resultUrls/*"],
+      "cost": "/data/creditsConsumed", "progress": "/data/progress", "seconds": "/data/costTime"
+    },
+    "upload": {
+      "kind": "multipart", "url": "https://kieai.redpandaai.co/api/file-stream-upload",
+      "file": "file", "name": "fileName", "extra": { "uploadPath": "braincanvas" }, "out": "/data/downloadUrl"
+    },
+    "balance": { "path": "/api/v1/chat/credit", "value": "/data" }
+  },
   "models": [
     {
       "id": "nano-banana-3",
@@ -21,7 +40,8 @@
         { "key": "resolution", "label": "Çözünürlük", "type": "select", "default": "1K", "options": ["1K", "2K", "4K", "8K"] },
         { "key": "output_format", "label": "Format", "type": "select", "default": "auto", "options": ["auto", "png", "jpeg", "webp"] }
       ],
-      "price": { "base": 4, "per": "image", "factors": { "resolution": { "1K": 1, "2K": 1.5, "4K": 3, "8K": 6 } } }
+      "price": { "per": "image", "by": ["resolution"], "usd": {"1K": 0.02, "2K": 0.03, "4K": 0.045, "8K": 0.09},
+        "live": {"1K": "kie:nano-banana-3, 1K", "2K": "kie:nano-banana-3, 2K", "4K": "kie:nano-banana-3, 4K", "8K": "kie:nano-banana-3, 8K"}, "exact": true }
     },
     {
       "id": "gpt-image-2-6",
@@ -43,8 +63,7 @@
         { "key": "quality", "label": "Kalite", "type": "select", "default": "medium", "options": ["low", "medium", "high", "xhigh", "max", "auto"] },
         { "key": "output_format", "label": "Format", "type": "select", "default": "png", "options": ["png", "jpeg", "webp", "svg", "gif"] }
       ],
-      "price": { "base": 12, "per": "image",
-        "factors": { "quality": { "low": 0.5, "medium": 1, "high": 2, "xhigh": 3.5, "max": 5, "auto": 1 }, "resolution": { "1K": 1, "2K": 2, "4K": 4 } } },
+      "price": { "per": "image", "by": ["quality", "resolution"], "usd": {"low|1K": 0.027, "low|2K": 0.054, "low|4K": 0.09, "medium|1K": 0.045, "medium|2K": 0.09, "medium|4K": 0.162, "high|1K": 0.054, "high|2K": 0.108, "high|4K": 0.189, "xhigh|1K": 0.099, "xhigh|2K": 0.189, "xhigh|4K": 0.342, "max|1K": 0.225, "max|2K": 0.423, "max|4K": 0.765, "auto|1K": 0.045, "auto|2K": 0.09, "auto|4K": 0.162} },
       "note": "Token başına ücretlenir; tahmin yaklaşıktır."
     },
     {
@@ -66,7 +85,8 @@
         { "key": "size", "label": "Çözünürlük", "type": "select", "default": "2K", "options": ["1K", "1.5K", "2K", "3K"] },
         { "key": "output_format", "label": "Format", "type": "select", "default": "png", "options": ["png", "jpeg"] }
       ],
-      "price": { "base": 1.44, "per": "image", "factors": { "size": { "1K": 1, "1.5K": 1.6, "2K": 2.5, "3K": 5 } } }
+      "price": { "per": "image", "by": ["size"], "usd": {"1K": 0.018, "1.5K": 0.018, "2K": 0.0315, "3K": 0.071},
+        "live": {"1K": "kie:seedream 5.5, Text to image, 1K", "1.5K": "kie:seedream 5.5, Text to image, 1.5K", "2K": "kie:seedream 5.5, Text to image, 2K", "3K": "kie:seedream 5.5, Text to image, 3K"}, "perInputImage": 0.0072, "exact": true }
     },
     {
       "id": "flux-3-klein",
@@ -84,7 +104,8 @@
         { "key": "resolution", "label": "Çözünürlük", "type": "select", "default": "1K", "options": ["1K", "2K", "4K"] },
         { "key": "output_format", "label": "Format", "type": "select", "default": "png", "options": ["png", "jpeg", "webp"] }
       ],
-      "price": { "base": 1.6, "per": "image", "factors": { "resolution": { "1K": 1, "2K": 2, "4K": 4 } } }
+      "price": { "per": "image", "by": ["resolution"], "usd": {"1K": 0.008, "2K": 0.0125, "4K": 0.0325},
+        "live": {"1K": "kie:Black Forest Labs Flux 3 Klein, text to image, 1K", "2K": "kie:Black Forest Labs Flux 3 Klein, text to image, 2K", "4K": "kie:Black Forest Labs Flux 3 Klein, text to image, 4K"}, "exact": true }
     },
     {
       "id": "recraft-remove-bg",
@@ -97,7 +118,8 @@
       "images": { "mode": "list", "field": "image", "array": false, "max": 1, "required": true },
       "caps": ["removeBg", "transparent"],
       "params": [],
-      "price": { "base": 1, "per": "image", "exact": true }
+      "price": { "per": "image", "by": [], "usd": {"*": 0.005},
+        "live": {"*": "kie:Recraft Remove Background, image to image"}, "exact": true }
     },
     {
       "id": "kling-4-5",
@@ -117,8 +139,8 @@
         { "key": "aspect_ratio", "label": "Oran", "type": "select", "default": "auto",
           "options": ["auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"], "onlyWith": "noImage" }
       ],
-      "price": { "base": 8.8, "per": "second", "durationKey": "duration", "exact": true,
-        "factors": { "resolution": { "480p": 1, "1080p": 4.0227 } } }
+      "price": { "per": "second", "by": ["resolution"], "usd": {"480p": 0.059, "1080p": 0.221},
+        "live": {"480p": "kie:kling 4.5 preview, text-to-video, 480P", "1080p": "kie:kling 4.5 preview, text-to-video, 1080P"}, "durationKey": "duration", "exact": true }
     },
     {
       "id": "seedance-2-5",
@@ -129,6 +151,7 @@
       "featured": true,
       "model": "bytedance/seedance-2-5",
       "promptField": "prompt",
+      "video": { "field": "reference_video_urls", "array": true, "max": 10 }, "audio": { "field": "reference_audio_urls", "array": true, "max": 10 },
       "images": { "mode": "frames", "field": "first_frame_url", "lastField": "last_frame_url", "refField": "reference_image_urls", "max": 30 },
       "caps": ["frames", "reference", "audio", "draft"],
       "params": [
@@ -139,8 +162,8 @@
         { "key": "generate_audio", "label": "Ses", "type": "toggle", "default": true },
         { "key": "draft", "label": "Taslak", "type": "toggle", "default": false }
       ],
-      "price": { "base": 17, "per": "second", "durationKey": "duration",
-        "factors": { "resolution": { "480p": 1, "720p": 2, "1080p": 4.5, "4k": 10 }, "draft": { "true": 0.5, "false": 1 } } }
+      "price": { "per": "second", "by": ["resolution"], "usd": {"480p": 0.14, "720p": 0.315, "1080p": 0.79, "4k": 1.255},
+        "live": {"480p": "kie:bytedance/seedance-2-5, 480p no video", "720p": "kie:bytedance/seedance-2-5, 720p no video", "1080p": "kie:bytedance/seedance-2-5, 1080p no video", "4k": "kie:bytedance/seedance-2-5, 4K no video"}, "durationKey": "duration", "exact": true }
     },
     {
       "id": "wan-3-0",
@@ -150,6 +173,7 @@
       "output": "video",
       "model": "wan/3-0-video",
       "promptField": "prompt",
+      "video": { "field": "reference_video_urls", "array": true, "max": 5 }, "audio": { "field": "reference_audio_urls", "array": true, "max": 5 },
       "images": { "mode": "frames", "field": "first_frame_url", "lastField": "last_frame_url", "refField": "reference_image_urls", "max": 10 },
       "caps": ["frames", "reference", "audio", "seed"],
       "params": [
@@ -159,8 +183,8 @@
         { "key": "duration", "label": "Süre (sn)", "type": "number", "default": 5, "min": 2, "max": 30, "step": 1 },
         { "key": "audio", "label": "Ses", "type": "toggle", "default": true }
       ],
-      "price": { "base": 8, "per": "second", "durationKey": "duration",
-        "factors": { "resolution": { "480P": 1, "720P": 1.5, "1080P": 2.5 } } }
+      "price": { "per": "second", "by": ["resolution"], "usd": {"480P": 0.04, "720P": 0.08, "1080P": 0.16},
+        "live": {"480P": "kie:wan 3.0 video, 480p, video", "720P": "kie:wan 3.0 video, 720p, video", "1080P": "kie:wan 3.0 video, 1080p, video"}, "durationKey": "duration", "exact": true }
     },
     {
       "id": "elevenlabs-v4",
@@ -179,7 +203,8 @@
         { "key": "stability", "label": "Denge", "type": "number", "default": 0.5, "min": 0, "max": 1, "step": 0.05 },
         { "key": "similarity_boost", "label": "Benzerlik", "type": "number", "default": 0.75, "min": 0, "max": 1, "step": 0.05 }
       ],
-      "price": { "base": 5.6, "per": "1kchar" }
+      "price": { "per": "1kchar", "by": [], "usd": {"*": 0.056},
+        "live": {"*": "kie:Elevenlabs Text to Speech, v4"}, "exact": true }
     }
   ]
 }

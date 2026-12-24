@@ -114,6 +114,7 @@ type Menu = {
 } | null;
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
+import { BrandLogo } from "../ui/ChromeDefs";
 
 type Preview =
   | { kind: "pen"; pts: [number, number, number][] }
@@ -521,6 +522,7 @@ function DrawPreview({ preview }: { preview: Preview }) {
 function EmptyState() {
   return (
     <div className="empty-state">
+      <BrandLogo size={148} className="empty-logo" />
       <div className="title-font empty-title">BOŞ BİR TUVAL</div>
       <div className="serif-font empty-sub">bir şey çiz, bir kart ekle ya da bir görsel bırak.</div>
       <div className="empty-keys">

@@ -74,6 +74,11 @@ body.space-pan .react-flow__pane:active {
   animation: fade-in 600ms var(--ease-spring);
 }
 
+.empty-logo {
+  margin-bottom: 10px;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.5));
+}
+
 .empty-title {
   font-size: 44px;
   background: var(--chrome-edge);

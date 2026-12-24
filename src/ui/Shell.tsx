@@ -39,7 +39,7 @@ import { ask, askFields } from "./Ask";
 import { toast } from "./Toast";
 import { useCanvas } from "../store/canvasStore";
 import { newProject, openProject, renameCurrent, useSession } from "../store/session";
-import { ChromeStar } from "./ChromeDefs";
+import { BrandLogo } from "./ChromeDefs";
 import { Credits, QueueCounter } from "./Queue";
 import "./ui.css";
 import "./shell.css";
@@ -70,8 +70,8 @@ export function LeftBar() {
 
   return (
     <nav className="left-bar chrome-panel">
-      <div className="logo" title="BRAIN CANVAS">
-        <ChromeStar size={24} />
+      <div className="logo has-img" title="BRAIN CANVAS">
+        <BrandLogo size={38} />
       </div>
       <div className="left-sep" />
       <LeftAction icon={<Search size={19} />} label="Ara" kbd="Ctrl F" onClick={() => openAssets(true)} />

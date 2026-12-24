@@ -11,21 +11,22 @@
   },
   {
     "name": "modeller",
-    "description": "Üretim kartlarında kullanılabilen modelleri listeler: id, ad, tür (image/video/audio), ayarlar ve tahmini kredi. kart_ekle ve duzenle'de model id'si buradan alınır.",
+    "description": "Üretim kartlarında kullanılabilen modelleri listeler: id, ad, tür (image/video/audio), ayarlar. Sadece öncü modeller döner; sağlayıcıların bütün modellerinde (1000+) aramak için ara ver. Fiyat için en_ucuz. kart_ekle ve duzenle'de model id'si buradan alınır.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "tur": { "type": "string", "enum": ["image", "video", "audio"], "description": "Sadece bu türdeki modeller" }
+        "tur": { "type": "string", "enum": ["image", "video", "audio"], "description": "Sadece bu türdeki modeller" },
+        "ara": { "type": "string", "description": "Tüm modellerde ada göre ara, ör. veo 3.1" }
       }
     }
   },
   {
     "name": "kart_ekle",
-    "description": "Tuvale yeni kart ekler ve id'sini döner. Türler: prompt (metin), imageGen (görsel üretim), videoGen (video üretim), voiceGen (seslendirme), image/video/audio (dosyadan medya; 'medya' alanına dosya yolu ver), table, llm. 'kaynaklar' verilirse bu kartların çıkışları yeni karta kabloyla bağlanır (ör. prompt kartı → imageGen). Konum verilmezse kaynakların sağına ya da görünen alanın ortasına yerleşir.",
+    "description": "Tuvale yeni kart ekler ve id'sini döner. Türler: prompt (metin), imageGen (görsel üretim), videoGen (video üretim; video kartı bağlanırsa düzenleme/uzatma, ses kartı bağlanırsa dudak senkronu modelleri çalışır), voiceGen (seslendirme), changeVoice (ses değiştirme; ses kartı bağla, ayarlar.voice = ses adı), translate (dublaj; ayarlar.target_lang), image/video/audio (dosyadan medya; 'medya' alanına dosya yolu ver), table, llm. 'kaynaklar' verilirse bu kartların çıkışları yeni karta kabloyla bağlanır (ör. prompt kartı → imageGen). Konum verilmezse kaynakların sağına ya da görünen alanın ortasına yerleşir.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "tur": { "type": "string", "enum": ["prompt", "imageGen", "videoGen", "voiceGen", "image", "video", "audio", "table", "llm"] },
+        "tur": { "type": "string", "enum": ["prompt", "imageGen", "videoGen", "voiceGen", "changeVoice", "translate", "image", "video", "audio", "table", "llm"] },
         "metin": { "type": "string", "description": "Prompt kartında metin; üretim kartında kartın kendi prompt'u" },
         "baslik": { "type": "string" },
         "model": { "type": "string", "description": "Üretim kartı için model id'si (modeller aracından)" },
@@ -52,7 +53,8 @@
         "model": { "type": "string" },
         "ayarlar": { "type": "object" },
         "adet": { "type": "integer", "minimum": 1, "maximum": 8 },
-        "seffaf": { "type": "boolean" }
+        "seffaf": { "type": "boolean" },
+        "saglayici": { "type": "string", "description": "Sağlayıcı kimliği ya da en_ucuz (varsayılan)" }
       },
       "required": ["id"]
     }
@@ -113,6 +115,7 @@
       "type": "object",
       "properties": {
         "idler": { "type": "array", "items": { "type": "string" } },
+        "zincir": { "type": "boolean", "description": "true: idler'deki tek karttan başlayıp kabloyla bağlı bütün kartları sırayla üretir; toplam için tek onay istenir" },
         "bekle": { "type": "boolean" }
       },
       "required": ["idler"]
@@ -120,7 +123,7 @@
   },
   {
     "name": "maliyet_tahmini",
-    "description": "Üretim kartlarının şu anki ayarlarıyla tahmini kredi ve dolar maliyetini döner. Kredi harcamaz.",
+    "description": "Üretim kartlarının şu anki ayarlarıyla seçilen sağlayıcıyı ve dolar maliyetini döner. Kredi harcamaz.",
     "inputSchema": {
       "type": "object",
       "properties": { "idler": { "type": "array", "items": { "type": "string" } } },
@@ -129,7 +132,7 @@
   },
   {
     "name": "is_durumu",
-    "description": "Çalışan ve bekleyen üretim işlerini ve kalan Kie AI kredisini döner.",
+    "description": "Çalışan ve bekleyen üretim işlerini ve bağlı sağlayıcıların bakiyesini döner.",
     "inputSchema": { "type": "object", "properties": {} }
   },
   {
@@ -189,5 +192,12 @@
         "y": { "type": "number" }
       }
     }
-  }
+  },
+  {"name": "en_ucuz", "description": "Bir üretimin o an hangi sağlayıcıda en ucuz olduğunu ve nereye kredi yüklemek gerektiğini söyler. Kredi harcamaz, anında cevap verir. 'ozet' alanını kullanıcıya aynen ilet; ayrıca fiyat araştırma. Model verilmezse tüm modeller için kısa liste döner. Which provider is cheapest right now.", "inputSchema": {"type": "object", "properties": {"model": {"type": "string", "description": "Model adı ya da id, ör. Seedance 2.5"}, "oran": {"type": "string", "description": "ör. 9:16"}, "cozunurluk": {"type": "string", "description": "ör. 720p, 1080p, 2K"}, "sure": {"type": "number", "description": "Saniye"}, "ayarlar": {"type": "object", "description": "Modele özel diğer ayarlar"}, "adet": {"type": "integer", "minimum": 1, "maximum": 8}, "seffaf": {"type": "boolean"}, "gorsel_sayisi": {"type": "integer", "description": "Kaç referans görsel verilecek"}, "karakter": {"type": "integer", "description": "Seslendirmede metin uzunluğu"}}}},
+  {"name": "hizli_uret", "description": "Tek adımda üretim (kredi harcar): günün projesini açar, kartları kurar, bağlı en ucuz sağlayıcıyı seçer, kullanıcı tuvalde onaylayınca üretir, biten dosyaların yolunu döner. Videoda sure ve cozunurluk zorunlu; kullanıcı söylemediyse önce sor.", "inputSchema": {"type": "object", "properties": {"model": {"type": "string"}, "prompt": {"type": "string"}, "gorseller": {"type": "array", "items": {"type": "string"}, "description": "Referans görseller: tam dosya yolu ya da http(s) adresi. Videoda 1. görsel ilk kare, 2. son kare; 3 ve fazlası referans"}, "videolar": {"type": "array", "items": {"type": "string"}, "description": "Kaynak ya da referans videolar (düzenleme, uzatma, hareket aktarma)"}, "sesler": {"type": "array", "items": {"type": "string"}, "description": "Kaynak ya da referans sesler (dudak senkronu, konuşan avatar)"}, "oran": {"type": "string", "description": "ör. 9:16"}, "cozunurluk": {"type": "string", "description": "ör. 720p, 1080p, 2K"}, "sure": {"type": "number", "description": "Saniye"}, "ayarlar": {"type": "object", "description": "Modele özel diğer ayarlar"}, "adet": {"type": "integer", "minimum": 1, "maximum": 8}, "seffaf": {"type": "boolean"}, "saglayici": {"type": "string", "description": "En ucuz yerine bunu kullan"}, "proje": {"type": "string", "description": "Günlük proje yerine bu proje (yoksa açılır)"}, "baslik": {"type": "string"}, "bekle": {"type": "boolean", "description": "false: bitmesini bekleme (varsayılan true)"}}, "required": ["model"]}},
+  {"name": "saglayicilar", "description": "Bağlı API sağlayıcıları, dolar bakiyeleri, bugünkü ve bu ayki harcama, kredi yükleme bağlantıları. Anahtarların değeri asla dönmez.", "inputSchema": {"type": "object", "properties": {}}},
+  {"name": "fiyat_yenile", "description": "Sağlayıcıların canlı fiyat listelerini şimdi çeker. Normalde 6 saatte bir kendiliğinden olur.", "inputSchema": {"type": "object", "properties": {}}},
+  {"name": "projeler", "description": "Projeleri listeler: günlük projeler (YYYY-AA-GG) ve adlı projeler.", "inputSchema": {"type": "object", "properties": {}}},
+  {"name": "proje_ac", "description": "Adıyla bir projeyi açar, yoksa oluşturur. 'bugun' günün projesini açar.", "inputSchema": {"type": "object", "properties": {"ad": {"type": "string"}}, "required": ["ad"]}},
+  {"name": "odeme_ac", "description": "Sağlayıcının kredi yükleme sayfasını kullanıcının tarayıcısında açar. Ödemeyi kullanıcı yapar; ödeme bilgisi girme, satın alma düğmesine basma.", "inputSchema": {"type": "object", "properties": {"saglayici": {"type": "string"}}, "required": ["saglayici"]}}
 ]
