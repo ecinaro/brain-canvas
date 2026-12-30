@@ -80,7 +80,8 @@ function Message({ m }: { m: Msg }) {
             {m.ctx.length > 4 ? ` +${m.ctx.length - 4}` : ""}
           </div>
         )}
-        <div className="chat-user">{m.text}</div>
+        <div className={`chat-user ${m.queued ? "is-queued" : ""}`}>{m.text}</div>
+        {m.queued && <div className="chat-queued">Sırada · bu tur bitince gider</div>}
       </div>
     );
   return (
@@ -172,7 +173,7 @@ function Composer({ busy }: { busy: boolean }) {
   }, [text]);
 
   const send = () => {
-    if (busy || !text.trim()) return;
+    if (!text.trim()) return;
     void sendMessage(text);
     setText("");
   };
@@ -219,12 +220,13 @@ function Composer({ busy }: { busy: boolean }) {
             }
           }}
         />
-        {busy ? (
+        {busy && (
           <button className="chrome-btn chat-send" onClick={stopChat} title="Durdur">
             <Square size={13} />
           </button>
-        ) : (
-          <button className="chrome-btn is-primary chat-send" onClick={send} disabled={!text.trim()} title="Gönder (Enter)">
+        )}
+        {(!busy || text.trim()) && (
+          <button className="chrome-btn is-primary chat-send" onClick={send} disabled={!text.trim()} title={busy ? "Sıraya ekle (Enter): bu tur bitince gider" : "Gönder (Enter)"}>
             <ArrowUp size={15} />
           </button>
         )}

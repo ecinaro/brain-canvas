@@ -30,6 +30,8 @@ export type Msg = {
   text: string;
   /** Kullanıcı mesajında bağlam olarak giden kartların adları */
   ctx?: string[];
+  /** Ajan çalışırken yazıldı, tur bitince gönderilecek */
+  queued?: boolean;
   at: number;
 };
 
@@ -174,7 +176,7 @@ async function loadChats(projectId: string) {
     } catch {
       /* bozuk kayıt */
     }
-    return { id: r.id, provider: r.provider, title: r.title, session: doc.session, bot: doc.bot, messages: doc.messages ?? [] };
+    return { id: r.id, provider: r.provider, title: r.title, session: doc.session, bot: doc.bot, messages: (doc.messages ?? []).map((m) => (m.queued ? { ...m, queued: false } : m)) };
   });
   useAgent.setState({ chats, currentId: chats[0]?.id ?? null });
 }
@@ -289,12 +291,15 @@ function skillPrefix(text: string): { text: string; skill?: string } {
   return { skill: sk.name, text: m[2].trim() };
 }
 
+/** Ajan çalışırken yazılan mesajlar: tur bitince tek mesaj olarak gider. */
+type Queued = { msgId: string; text: string; ctx: Json[] };
+const queue: Record<string, Queued[]> = {};
+
 export async function sendMessage(raw: string) {
   const text = raw.trim();
   if (!text) return;
   const s = useAgent.getState();
   let chat = currentChat();
-  if (chat && s.busy[chat.id]) return;
   const provider = chat?.provider ?? s.provider;
   const first = !chat?.messages.length;
   if (!chat) {
@@ -306,9 +311,54 @@ export async function sendMessage(raw: string) {
 
   const { nodes } = useCanvas.getState();
   const ctxIds = nodes.filter((n) => n.selected && n.type !== "stroke" && !s.excluded.includes(n.id)).map((n) => n.id);
-  const ctx = describeCards(ctxIds);
+  const ctx = describeCards(ctxIds) as Json[];
   const ctxNames = ctx.map((c) => String(c.baslik ?? c.tur));
+
+  // Ajan çalışıyorsa mesaj hemen görünür, sıraya girer; tur bitince gönderilir.
+  if (s.busy[chatId]) {
+    const msgId = newId();
+    update(chatId, (c) => ({ ...c, messages: [...c.messages, { id: msgId, role: "user", text, ctx: ctxNames.length ? ctxNames : undefined, queued: true, at: Date.now() }] }));
+    (queue[chatId] ??= []).push({ msgId, text, ctx });
+    useAgent.setState({ excluded: [] });
+    return;
+  }
+
   push(chatId, { role: "user", text, ctx: ctxNames.length ? ctxNames : undefined });
+  await dispatch(chatId, text, ctx, first);
+}
+
+/** Sıradaki mesajları tek turda gönderir. */
+function flushQueue(chatId: string) {
+  const items = queue[chatId];
+  if (!items?.length) return;
+  delete queue[chatId];
+  const ids = new Set(items.map((q) => q.msgId));
+  update(chatId, (c) => ({ ...c, messages: c.messages.map((m) => (ids.has(m.id) ? { ...m, queued: false } : m)) }));
+  const text = items.length === 1 ? items[0].text : `Sen çalışırken arka arkaya şunları yazdım, hepsini dikkate al:\n${items.map((q, i) => `${i + 1}. ${q.text}`).join("\n")}`;
+  // Aynı kart birden çok mesajda seçiliyse bir kez gider.
+  const seen = new Set<string>();
+  const ctx = items.flatMap((q) => q.ctx).filter((c) => {
+    const k = String(c.id ?? JSON.stringify(c));
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+  void dispatch(chatId, text, ctx, false);
+}
+
+/** Durdurulunca sıradakiler gönderilmez. */
+function dropQueue(chatId: string) {
+  const items = queue[chatId];
+  if (!items?.length) return;
+  delete queue[chatId];
+  const ids = new Set(items.map((q) => q.msgId));
+  update(chatId, (c) => ({ ...c, messages: c.messages.map((m) => (ids.has(m.id) ? { ...m, queued: false } : m)) }));
+  push(chatId, { role: "tool", text: `Sıradaki ${items.length} mesaj gönderilmedi.` });
+}
+
+async function dispatch(chatId: string, text: string, ctx: Json[], first: boolean) {
+  const s = useAgent.getState();
+  const chat = s.chats.find((c) => c.id === chatId);
+  if (!chat) return;
+  const provider = chat.provider;
 
   if (!isDesktop) {
     push(chatId, { role: "error", text: "Ajan masaüstü uygulamasında çalışır." });
@@ -346,12 +396,14 @@ export async function sendMessage(raw: string) {
   } catch (e) {
     useAgent.setState((st) => ({ busy: { ...st.busy, [chatId]: false } }));
     push(chatId, { role: "error", text: String(e) });
+    dropQueue(chatId);
   }
 }
 
 export function stopChat() {
   const c = currentChat();
   if (!c || !isDesktop) return;
+  dropQueue(c.id);
   void invoke("agent_stop", { chatId: c.id });
   // OpenBot'a giden iş oradan durdurulur; burada sadece beklemeyi bırakırız.
   if (c.bot && useAgent.getState().busy[c.id]) {
@@ -496,6 +548,7 @@ export async function startAgent() {
               : "Durduruldu.";
         push(chatId, { role: "error", text: hint });
       }
+      flushQueue(chatId);
     }
   });
 }

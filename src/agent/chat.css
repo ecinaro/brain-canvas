@@ -172,6 +172,14 @@
   color: var(--text-3);
   letter-spacing: 0.02em;
 }
+.chat-user.is-queued {
+  opacity: 0.6;
+}
+.chat-queued {
+  font-size: 10.5px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+}
 .chat-assistant {
   font-size: 13.5px;
   line-height: 1.55;

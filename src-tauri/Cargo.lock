@@ -337,7 +337,7 @@ dependencies = [
 
 [[package]]
 name = "brain-canvas"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "chrono",
  "log",
