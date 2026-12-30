@@ -202,3 +202,84 @@ body.is-rotating * {
   white-space: nowrap;
   box-shadow: var(--shadow);
 }
+
+/* ---------- tldraw card ---------- */
+.tldraw-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #101012;
+  border: 1px solid rgba(190, 190, 196, 0.28);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+.tldraw-card.is-selected { border-color: rgba(230, 230, 236, 0.85); }
+.tldraw-card-head {
+  height: 30px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  font-size: 12px;
+  color: #a3a3a3;
+  cursor: grab;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.tldraw-card-title { flex: 1; letter-spacing: 0.02em; }
+.tldraw-card-btn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.tldraw-card-btn:hover { background: rgba(255, 255, 255, 0.08); color: #f2f2f2; }
+.tldraw-card-key {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.tldraw-card-key input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0a0a0b;
+  color: #f2f2f2;
+  font-size: 12px;
+}
+.tldraw-card a { color: #f2f2f2; text-decoration: underline; cursor: pointer; }
+.tldraw-card-body { position: relative; flex: 1; overflow: hidden; cursor: default; }
+.tldraw-card-scale { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tldraw-card-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+  color: #a3a3a3;
+}
+.tldraw-card-empty p { margin: 0; max-width: 320px; }
+.tldraw-card-cta {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f2f2f2;
+  cursor: pointer;
+}

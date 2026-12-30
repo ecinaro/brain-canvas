@@ -1,12 +1,14 @@
 import { useReactFlow, useViewport } from "@xyflow/react";
-import { ChevronDown, Eraser, Frame, Hand, MousePointer2, PenLine, Plus, Redo2, StickyNote, Type, Undo2 } from "lucide-react";
+import { ChevronDown, Eraser, Frame, Hand, MousePointer2, PenLine, PenTool, Plus, Redo2, StickyNote, Type, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Opacity, PaintButton, Widths } from "../canvas/PropertyBar";
 import { SHAPE_ICONS } from "../canvas/shapeIcons";
 import { paintSolid } from "../canvas/paint";
+import { BRUSHES, BrushSample } from "../canvas/brushes";
 import { FIT_OPTIONS } from "../canvas/fit";
+import { addTldrawCard } from "../canvas/TldrawNode";
 import { useCanvas } from "../store/canvasStore";
-import type { ShapeKind, Tool } from "../store/types";
+import type { PenPreset, ShapeKind, Tool } from "../store/types";
 import "./ui.css";
 
 /** Alt araç çubuğu. Kalem ve şekil seçiliyken üstünde küçük ayar şeridi açılır. */
@@ -40,6 +42,7 @@ export function Toolbar() {
         {T("text", <Type size={18} />, "Metin", "T")}
         {T("note", <StickyNote size={18} />, "Not", "N")}
         {T("frame", <Frame size={18} />, "Frame", "F")}
+        <TldrawButton />
         <div className="divider" />
         <button className="chrome-btn has-tip" disabled={!canUndo} onClick={() => useCanvas.getState().undo()}>
           <Undo2 size={18} />
@@ -57,6 +60,23 @@ export function Toolbar() {
         <ZoomMenu />
       </div>
     </div>
+  );
+}
+
+/** Puts a tldraw board card in the middle of the screen. */
+function TldrawButton() {
+  const rf = useReactFlow();
+  return (
+    <button
+      className="chrome-btn has-tip"
+      onClick={() => {
+        useCanvas.getState().setTool("select");
+        addTldrawCard(rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
+      }}
+    >
+      <PenTool size={18} />
+      <span className="tip">tldraw tahtası · kart olarak ekle</span>
+    </button>
   );
 }
 
@@ -82,6 +102,8 @@ function ToolOptions() {
       ) : tool === "pen" ? (
         <>
           <PenSlots />
+          <div className="divider" />
+          <BrushMenu />
           <div className="divider" />
           <PaintButton label="Renk" value={st.penColor} onChange={(c) => set({ penColor: c })} history={false} up />
           <div className="divider" />
@@ -125,26 +147,63 @@ function ToolOptions() {
   );
 }
 
-const MAX_PENS = 6;
+const MAX_PENS = 8;
 
-/** Kalem yuvaları: her biri kendi rengini, kalınlığını ve saydamlığını hatırlar. Sağ tık siler. */
+/** Kalem stili seçici: düğmede etkin stilin örneği, tıklayınca tüm stiller. */
+function BrushMenu() {
+  const brush = useCanvas((s) => s.toolStyle.penBrush);
+  const set = useCanvas((s) => s.setToolStyle);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [open]);
+  const cur = BRUSHES.find((b) => b.id === brush) ?? BRUSHES[0];
+  return (
+    <div className="zoom-menu" ref={ref}>
+      <button className="chrome-btn prop-btn brush-btn" title={`Kalem stili · ${cur.label}`} onClick={() => setOpen(!open)}>
+        <BrushSample brush={brush} />
+        <ChevronDown size={12} />
+      </button>
+      {open && (
+        <div className="menu chrome-panel brush-menu">
+          {BRUSHES.map((b) => (
+            <button
+              key={b.id}
+              className={`menu-item brush-item ${b.id === brush ? "is-active" : ""}`}
+              onClick={() => {
+                set({ penBrush: b.id, ...(b.id === "highlighter" && brush !== "highlighter" ? { penOpacity: 0.4 } : {}) });
+                setOpen(false);
+              }}
+            >
+              <BrushSample brush={b.id} />
+              <span>{b.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Kalem yuvaları: her biri kendi stilini, rengini, kalınlığını ve saydamlığını hatırlar. Sağ tık siler. */
 function PenSlots() {
   const st = useCanvas((s) => s.toolStyle);
   const set = useCanvas((s) => s.setToolStyle);
-  const pick = (i: number) => {
-    const p = st.pens[i];
-    set({ penIndex: i, penColor: p.color, penSize: p.size, penOpacity: p.opacity, pens: st.pens });
-  };
+  const apply = (p: PenPreset) => ({ penColor: p.color, penSize: p.size, penOpacity: p.opacity, penBrush: p.brush ?? "ink" });
+  const pick = (i: number) => set({ penIndex: i, ...apply(st.pens[i]), pens: st.pens });
   const add = () => {
-    const pens = [...st.pens, { color: st.penColor, size: st.penSize, opacity: st.penOpacity }];
+    const pens = [...st.pens, { color: st.penColor, size: st.penSize, opacity: st.penOpacity, brush: st.penBrush }];
     set({ pens, penIndex: pens.length - 1 });
   };
   const remove = (i: number) => {
     if (st.pens.length <= 1) return;
     const pens = st.pens.filter((_, j) => j !== i);
     const idx = Math.min(i <= st.penIndex ? Math.max(0, st.penIndex - 1) : st.penIndex, pens.length - 1);
-    const p = pens[idx];
-    set({ pens, penIndex: idx, penColor: p.color, penSize: p.size, penOpacity: p.opacity });
+    set({ pens, penIndex: idx, ...apply(pens[idx]) });
   };
   return (
     <div className="prop-group pen-slots">
@@ -152,15 +211,16 @@ function PenSlots() {
         <button
           key={i}
           className={`chrome-btn prop-btn pen-slot ${st.penIndex === i ? "is-active" : ""}`}
-          title={`Kalem ${i + 1}${st.pens.length > 1 ? " · sağ tık: sil" : ""}`}
+          title={`Kalem ${i + 1} · ${BRUSHES.find((b) => b.id === (p.brush ?? "ink"))?.label}${st.pens.length > 1 ? " · sağ tık: sil" : ""}`}
           onClick={() => pick(i)}
           onContextMenu={(e) => {
             e.preventDefault();
             remove(i);
           }}
         >
-          <PenLine size={13} />
-          <span className="pen-slot-ink" style={{ background: paintSolid(p.color), opacity: Math.max(0.35, p.opacity), height: Math.max(2, Math.min(p.size / 3, 6)) }} />
+          <span style={{ opacity: Math.max(0.45, p.opacity), display: "flex" }}>
+            <BrushSample brush={p.brush ?? "ink"} color={paintSolid(p.color)} />
+          </span>
         </button>
       ))}
       {st.pens.length < MAX_PENS && (

@@ -13,7 +13,9 @@ import { CARD_SPECS, inHandle, outHandle, portOf, sourcesFor, targetsFor, type C
 import { newId, useCanvas } from "../store/canvasStore";
 import type { CanvasNode, FrameNode, ShapeNode, StrokeNode } from "../store/types";
 import { AddMenu, type MenuPick } from "./AddMenu";
-import { nodeTypes, strokePath } from "./nodes";
+import { nodeTypes } from "./nodes";
+import { StrokeShape } from "./brushes";
+import { addTldrawCard } from "./TldrawNode";
 import { paintSolid } from "./paint";
 import { useDropPaste } from "./useDropPaste";
 import { useShortcuts } from "./useShortcuts";
@@ -194,6 +196,7 @@ export function Canvas() {
       );
       return;
     }
+    if (pick === "tldraw") return addTldrawCard(m.flow);
     if (pick.startsWith("skill:")) return openWithDraft(`/${pick.slice(6)} `);
     if (pick.startsWith("template:")) return void openTemplate(pick.slice(9), m.flow);
     if (pick.startsWith("prompt:")) return void insertPrompt(pick.slice(7), m.flow);
@@ -349,6 +352,7 @@ export function Canvas() {
               color: st.toolStyle.penColor,
               size,
               opacity: st.toolStyle.penOpacity,
+              brush: st.toolStyle.penBrush,
             },
           };
           st.addNode(node);
@@ -568,12 +572,12 @@ export function Canvas() {
 }
 
 function DrawPreview({ preview }: { preview: Preview }) {
-  const { penColor, penSize, penOpacity, shapeStroke, shapeStrokeWidth } = useCanvas((s) => s.toolStyle);
+  const { penColor, penSize, penOpacity, penBrush, shapeStroke, shapeStrokeWidth } = useCanvas((s) => s.toolStyle);
   if (!preview) return null;
   if (preview.kind === "pen") {
     return (
-      <svg className="draw-preview">
-        <path d={strokePath(preview.pts, penSize)} fill={paintSolid(penColor)} opacity={penOpacity} />
+      <svg className="draw-preview" opacity={penOpacity}>
+        <StrokeShape points={preview.pts} size={penSize} brush={penBrush} paint={paintSolid(penColor)} />
       </svg>
     );
   }

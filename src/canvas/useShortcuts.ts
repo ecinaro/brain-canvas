@@ -17,7 +17,8 @@ const TOOL_KEYS: Record<string, Tool> = {
 };
 
 const isTyping = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+  t instanceof HTMLElement &&
+  (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable || !!t.closest(".tldraw-card-body"));
 
 /** Klavye kısayolları. Space basılı mı bilgisini döndürür (tutup kaydırma için). */
 export function useShortcuts() {
@@ -51,6 +52,8 @@ export function useShortcuts() {
       const selected = st.nodes.filter((n) => n.selected);
 
       if (ctrl) {
+        // Seçili yazı varsa (sohbet, kart metni) tarayıcının kendi kopyalaması çalışsın.
+        if (key === "c" && window.getSelection()?.toString()) return;
         if (key === "z" && !e.shiftKey) st.undo();
         else if (key === "y" || (key === "z" && e.shiftKey)) st.redo();
         else if (key === "d") st.duplicate(selected.map((n) => n.id));

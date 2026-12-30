@@ -87,6 +87,7 @@ export const useCanvas = create<CanvasState>((set, get) => ({
       penColor: "#F2F2F2",
       penSize: 6,
       penOpacity: 1,
+      penBrush: "ink",
       pens: [],
       penIndex: 0,
       eraserSize: 14,
@@ -101,11 +102,17 @@ export const useCanvas = create<CanvasState>((set, get) => ({
       base.pens = [
         { color: base.penColor, size: base.penSize, opacity: base.penOpacity },
         { color: "#E5322D", size: 6, opacity: 1 },
-        { color: "#FFE14D", size: 24, opacity: 0.4 },
+        { color: "#FFE14D", size: 24, opacity: 0.4, brush: "highlighter" },
+        { color: "#F2F2F2", size: 10, opacity: 1, brush: "chalk" },
       ];
+    // Stil gelmeden önceki kayıt: fosforluyu tanı, tebeşir kalemini ekle.
+    if (base.pens.every((p) => !p.brush)) {
+      base.pens = base.pens.map((p) => ({ ...p, brush: p.size >= 20 && p.opacity < 0.6 ? "highlighter" : "ink" }));
+      if (base.pens.length < 8) base.pens.push({ color: "#F2F2F2", size: 10, opacity: 1, brush: "chalk" });
+    }
     base.penIndex = Math.min(Math.max(0, base.penIndex ?? 0), base.pens.length - 1);
     const p = base.pens[base.penIndex];
-    return { ...base, penColor: p.color, penSize: p.size, penOpacity: p.opacity };
+    return { ...base, penColor: p.color, penSize: p.size, penOpacity: p.opacity, penBrush: p.brush ?? "ink" };
   })(),
   editingId: null,
   past: [],
@@ -119,8 +126,10 @@ export const useCanvas = create<CanvasState>((set, get) => ({
   setToolStyle: (patch) => {
     const next = { ...get().toolStyle, ...patch };
     // Etkin kalemin rengi/kalınlığı değişince o kalem yuvası da güncellenir.
-    if (("penColor" in patch || "penSize" in patch || "penOpacity" in patch) && !("pens" in patch)) {
-      next.pens = next.pens.map((p, i) => (i === next.penIndex ? { color: next.penColor, size: next.penSize, opacity: next.penOpacity } : p));
+    if (("penColor" in patch || "penSize" in patch || "penOpacity" in patch || "penBrush" in patch) && !("pens" in patch)) {
+      next.pens = next.pens.map((p, i) =>
+        i === next.penIndex ? { color: next.penColor, size: next.penSize, opacity: next.penOpacity, brush: next.penBrush } : p,
+      );
     }
     set({ toolStyle: next });
   },

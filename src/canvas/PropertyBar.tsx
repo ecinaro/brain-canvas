@@ -23,6 +23,7 @@ import { exportMedia } from "../lib/export";
 import { ColorPicker } from "./ColorPicker";
 import { paintCss, isNone } from "./paint";
 import { SHAPE_ICONS } from "./shapeIcons";
+import { BRUSHES, BrushSample } from "./brushes";
 import "./propertyBar.css";
 
 const DRAWABLE = new Set(["shape", "stroke", "text", "note"]);
@@ -95,6 +96,14 @@ function Controls({ node }: { node: CanvasNode }) {
       const d = node.data;
       return (
         <>
+          <Group>
+            {BRUSHES.map((b) => (
+              <IconBtn key={b.id} active={(d.brush ?? "ink") === b.id} onClick={() => set({ brush: b.id })} label={b.label}>
+                <BrushSample brush={b.id} />
+              </IconBtn>
+            ))}
+          </Group>
+          <div className="divider" />
           <PaintButton label="Renk" value={d.color} onChange={(c) => live({ color: c })} />
           <div className="divider" />
           <Opacity value={d.opacity} onChange={(o) => live({ opacity: o })} />

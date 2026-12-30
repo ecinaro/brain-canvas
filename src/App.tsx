@@ -23,6 +23,7 @@ import { LeftBar, ProjectTitle, TopRight } from "./ui/Shell";
 import { ConfirmCard } from "./ui/Queue";
 import { Toasts, toast } from "./ui/Toast";
 import { Toolbar } from "./ui/Toolbar";
+import { TextMenu } from "./ui/TextMenu";
 import { TopupCard } from "./ui/Topup";
 
 export default function App() {
@@ -93,6 +94,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <TextMenu />
       <Toasts />
     </ReactFlowProvider>
   );

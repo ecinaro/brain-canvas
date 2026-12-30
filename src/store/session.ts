@@ -100,13 +100,20 @@ async function migrateLegacy(projectId: string) {
   }
 }
 
-const DRAWING_TYPES = new Set(["shape", "stroke", "text", "note", "frame"]);
+const DRAWING_TYPES = new Set(["shape", "stroke", "text", "note", "frame", "tldraw"]);
 
 /**
  * Sürüm toleransı: yeni bir sürümden gelen, bu sürümün tanımadığı kart türü "yüklenemedi" olmaz;
  * medyası varsa medya kartı, yoksa metin (prompt) kartı olarak açılır. Orijinal tür saklanır.
  */
 function tolerate(n: CanvasNode): CanvasNode {
+  // A card an older version could not read gets its real type back once this version knows it.
+  const was = (n.data as { unknownType?: string }).unknownType;
+  if (was && (DRAWING_TYPES.has(was) || isCardKind(was))) {
+    const { unknownType: _u, ...rest } = n.data as Record<string, unknown>;
+    if (was === "tldraw") delete rest.text; // only the placeholder JSON lived here
+    return { ...n, type: was, data: rest } as CanvasNode;
+  }
   if (!n.type || DRAWING_TYPES.has(n.type) || isCardKind(n.type)) return n;
   const d = n.data as Record<string, unknown> & { media?: { mime?: string }; text?: string; title?: string };
   const mk = d.media?.mime ? mediaKindFor(d.media.mime) : null;

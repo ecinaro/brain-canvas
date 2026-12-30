@@ -1,11 +1,11 @@
-import { Bookmark, LayoutTemplate, Search, StickyNote, Type, Zap, type LucideIcon } from "lucide-react";
+import { Bookmark, LayoutTemplate, PenTool, Search, StickyNote, Type, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CARD_ICONS } from "../cards/Cards";
 import { CARD_KINDS, CARD_SPECS, type CardKind } from "../cards/cardTypes";
 import { useLibrary, type SavedPrompt, type Skill, type Template } from "../library/library";
 import "./addMenu.css";
 
-export type MenuPick = CardKind | "text" | "note" | `skill:${string}` | `template:${string}` | `prompt:${string}`;
+export type MenuPick = CardKind | "text" | "note" | "tldraw" | `skill:${string}` | `template:${string}` | `prompt:${string}`;
 
 type Lib = { skills: Skill[]; templates: Template[]; prompts: SavedPrompt[] };
 
@@ -37,6 +37,7 @@ function buildItems(only: CardKind[] | undefined, lib: Lib): Item[] {
     items.push(
       { key: "text", pick: "text", label: "Metin", group: "Araçlar", icon: Type, keywords: "text yazı" },
       { key: "note", pick: "note", label: "Not", group: "Araçlar", icon: StickyNote, keywords: "sticky note" },
+      { key: "tldraw", pick: "tldraw", label: "tldraw tahtası", group: "Araçlar", icon: PenTool, keywords: "tldraw tahta whiteboard çizim board" },
     );
     for (const t of lib.templates)
       items.push({ key: `t-${t.id}`, pick: `template:${t.id}`, label: t.name, group: "Şablonlar", icon: LayoutTemplate, keywords: "şablon template" });

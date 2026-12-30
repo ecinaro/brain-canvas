@@ -27,16 +27,39 @@
   animation: rise 220ms var(--ease-spring);
 }
 
-.pen-slot {
-  position: relative;
-  flex-direction: column;
+.pen-slot,
+.brush-btn {
+  width: auto;
+  min-width: 0;
+  padding: 0 5px;
   gap: 2px;
 }
 
-.pen-slot-ink {
-  display: block;
-  width: 16px;
-  border-radius: 3px;
+.brush-menu {
+  left: 0;
+  right: auto;
+  min-width: 190px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.menu.text-menu {
+  position: fixed;
+  bottom: auto;
+  right: auto;
+  min-width: 190px;
+  z-index: 9999;
+}
+
+.brush-menu .brush-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.brush-item.is-active {
+  background: rgba(242, 242, 242, 0.1);
 }
 
 .eraser-dot {

@@ -1,5 +1,5 @@
 import { NodeResizer, type NodeProps } from "@xyflow/react";
-import { getStroke } from "perfect-freehand";
+import { StrokeShape, overflows } from "./brushes";
 import { useEffect, useRef } from "react";
 import { useCanvas } from "../store/canvasStore";
 import {
@@ -15,6 +15,7 @@ import { cardNodeTypes } from "../cards/Cards";
 import { isNone, paintCss, parseGradient, svgPaint } from "./paint";
 import { PropertyBar } from "./PropertyBar";
 import { Transformable } from "./Transformable";
+import { TldrawNodeView } from "./TldrawNode";
 import { resizerProps } from "./resizer";
 import "./nodes.css";
 
@@ -109,21 +110,6 @@ function starPoints(w: number, h: number, pad: number) {
 
 /* ---------- Kalem çizgisi ---------- */
 
-export function strokePath(points: [number, number, number][], size: number) {
-  const outline = getStroke(points, { size, thinning: 0.55, smoothing: 0.6, streamline: 0.45, simulatePressure: true });
-  if (!outline.length) return "";
-  const d = outline.reduce(
-    (acc, [x0, y0], i, arr) => {
-      const [x1, y1] = arr[(i + 1) % arr.length];
-      acc.push(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
-      return acc;
-    },
-    ["M", ...outline[0], "Q"] as (string | number)[],
-  );
-  d.push("Z");
-  return d.join(" ");
-}
-
 export function StrokeNodeView(props: NodeProps<StrokeNode>) {
   const { id, data, selected, width = data.baseW, height = data.baseH } = props;
   const paint = svgPaint(`p-${id}`, data.color, data.baseW, data.baseH);
@@ -138,10 +124,10 @@ export function StrokeNodeView(props: NodeProps<StrokeNode>) {
           height={height}
           viewBox={`0 0 ${data.baseW} ${data.baseH}`}
           preserveAspectRatio="none"
-          style={{ opacity: data.opacity }}
+          style={{ opacity: data.opacity, overflow: overflows(data.brush) ? "visible" : undefined }}
         >
           <defs>{paint.defs}</defs>
-          <path d={strokePath(data.points, data.size)} fill={paint.ref} />
+          <StrokeShape points={data.points} size={data.size} brush={data.brush} paint={paint.ref} />
         </svg>
       </Transformable>
     </>
@@ -286,5 +272,6 @@ export const nodeTypes = {
   text: TextNodeView,
   note: NoteNodeView,
   frame: FrameNodeView,
+  tldraw: TldrawNodeView,
   ...cardNodeTypes,
 };

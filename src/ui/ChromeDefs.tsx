@@ -25,6 +25,30 @@ export function ChromeDefs() {
           <stop offset="0.58" stopColor="#f2f2f5" />
           <stop offset="1" stopColor="#4d4d53" />
         </linearGradient>
+
+        {/* Kalem stilleri. userSpaceOnUse: yatay düz çizgide kutu yüksekliği 0 olsa da filtre çalışsın. */}
+        <filter id="bc-brush-pencil" filterUnits="userSpaceOnUse" x="-4000" y="-4000" width="16000" height="16000">
+          <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="4" result="grain" />
+          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.6 0 0 0 -0.55" result="mask" />
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.4" xChannelSelector="R" yChannelSelector="G" result="rough" />
+          <feComposite in="rough" in2="mask" operator="in" />
+        </filter>
+        <filter id="bc-brush-chalk" filterUnits="userSpaceOnUse" x="-4000" y="-4000" width="16000" height="16000">
+          <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="9" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" xChannelSelector="R" yChannelSelector="G" result="rough" />
+          <feTurbulence type="fractalNoise" baseFrequency="1.8" numOctaves="1" seed="2" result="dust" />
+          <feColorMatrix in="dust" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.2 0 0 0 -1.05" result="mask" />
+          <feComposite in="rough" in2="mask" operator="in" />
+        </filter>
+        <filter id="bc-brush-neon" filterUnits="userSpaceOnUse" x="-4000" y="-4000" width="16000" height="16000">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="near" />
+          <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="far" />
+          <feMerge>
+            <feMergeNode in="far" />
+            <feMergeNode in="near" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
       </defs>
     </svg>
   );

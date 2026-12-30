@@ -40,7 +40,21 @@ export type StrokeData = Transform & {
   color: string;
   size: number;
   opacity: number;
+  /** Kalem stili; eski çizgilerde yok, "ink" sayılır */
+  brush?: PenBrush;
 };
+
+export type PenBrush =
+  | "ink"
+  | "marker"
+  | "pencil"
+  | "brush"
+  | "calligraphy"
+  | "highlighter"
+  | "chalk"
+  | "neon"
+  | "dashed"
+  | "dotted";
 
 export type TextData = Transform & {
   text: string;
@@ -60,24 +74,32 @@ export type FrameData = {
   label: string;
 };
 
+/** A card holding a full tldraw board; doc is tldraw's own document snapshot. */
+export type TldrawData = {
+  title?: string;
+  doc?: unknown;
+};
+
 export type ShapeNode = Node<ShapeData, "shape">;
+export type TldrawNode = Node<TldrawData, "tldraw">;
 export type StrokeNode = Node<StrokeData, "stroke">;
 export type TextNode = Node<TextData, "text">;
 export type NoteNode = Node<NoteData, "note">;
 export type FrameNode = Node<FrameData, "frame">;
 export type CardNode = Node<CardData, CardKind>;
 
-export type CanvasNode = ShapeNode | StrokeNode | TextNode | NoteNode | FrameNode | CardNode;
+export type CanvasNode = ShapeNode | StrokeNode | TextNode | NoteNode | FrameNode | TldrawNode | CardNode;
 export type CanvasEdge = Edge;
 
 /** Kayıtlı bir kalem: kendi rengi, kalınlığı ve saydamlığı. */
-export type PenPreset = { color: string; size: number; opacity: number };
+export type PenPreset = { color: string; size: number; opacity: number; brush?: PenBrush };
 
 export type ToolStyle = {
   /** Etkin kalemin değerleri (pens[penIndex] ile aynı tutulur) */
   penColor: string;
   penSize: number;
   penOpacity: number;
+  penBrush: PenBrush;
   pens: PenPreset[];
   penIndex: number;
   /** Silgi yarıçapı (ekran pikseli) */
