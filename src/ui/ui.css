@@ -27,6 +27,30 @@
   animation: rise 220ms var(--ease-spring);
 }
 
+.pen-slot {
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pen-slot-ink {
+  display: block;
+  width: 16px;
+  border-radius: 3px;
+}
+
+.eraser-dot {
+  display: block;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: rgba(242, 242, 242, 0.08);
+}
+
+.tool-eraser .react-flow__pane,
+.tool-eraser .react-flow__node {
+  cursor: cell;
+}
+
 @keyframes rise {
   from {
     opacity: 0;

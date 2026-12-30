@@ -9,6 +9,7 @@ const TOOL_KEYS: Record<string, Tool> = {
   v: "select",
   h: "hand",
   p: "pen",
+  e: "eraser",
   s: "shape",
   t: "text",
   n: "note",

@@ -1,8 +1,9 @@
 import { useReactFlow, useViewport } from "@xyflow/react";
-import { ChevronDown, Frame, Hand, MousePointer2, PenLine, Redo2, StickyNote, Type, Undo2 } from "lucide-react";
+import { ChevronDown, Eraser, Frame, Hand, MousePointer2, PenLine, Plus, Redo2, StickyNote, Type, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Opacity, PaintButton, Widths } from "../canvas/PropertyBar";
 import { SHAPE_ICONS } from "../canvas/shapeIcons";
+import { paintSolid } from "../canvas/paint";
 import { FIT_OPTIONS } from "../canvas/fit";
 import { useCanvas } from "../store/canvasStore";
 import type { ShapeKind, Tool } from "../store/types";
@@ -28,12 +29,13 @@ export function Toolbar() {
 
   return (
     <div className="toolbar-dock">
-      {(tool === "pen" || tool === "shape") && <ToolOptions />}
+      {(tool === "pen" || tool === "shape" || tool === "eraser") && <ToolOptions />}
       <div className="toolbar chrome-panel">
         {T("select", <MousePointer2 size={18} />, "Seçim", "V")}
         {T("hand", <Hand size={18} />, "El · ekranı tut", "H / Space")}
         <div className="divider" />
         {T("pen", <PenLine size={18} />, "Kalem", "P")}
+        {T("eraser", <Eraser size={18} />, "Silgi · çizgilerin üstünden geç", "E")}
         {T("shape", SHAPE_ICONS[shapeKind].icon, `Şekil · ${SHAPE_ICONS[shapeKind].label}`, "S")}
         {T("text", <Type size={18} />, "Metin", "T")}
         {T("note", <StickyNote size={18} />, "Not", "N")}
@@ -64,8 +66,23 @@ function ToolOptions() {
   const set = useCanvas((s) => s.setToolStyle);
   return (
     <div className="tool-options chrome-panel">
-      {tool === "pen" ? (
+      {tool === "eraser" ? (
+        <div className="prop-group">
+          {[8, 14, 28, 48].map((s) => (
+            <button
+              key={s}
+              className={`chrome-btn prop-btn ${st.eraserSize === s ? "is-active" : ""}`}
+              title={`Silgi boyutu ${s}`}
+              onClick={() => set({ eraserSize: s })}
+            >
+              <span className="eraser-dot" style={{ width: Math.min(s, 18), height: Math.min(s, 18) }} />
+            </button>
+          ))}
+        </div>
+      ) : tool === "pen" ? (
         <>
+          <PenSlots />
+          <div className="divider" />
           <PaintButton label="Renk" value={st.penColor} onChange={(c) => set({ penColor: c })} history={false} up />
           <div className="divider" />
           <div className="prop-group">
@@ -103,6 +120,53 @@ function ToolOptions() {
           <div className="divider" />
           <Widths value={st.shapeStrokeWidth} onChange={(w) => set({ shapeStrokeWidth: w })} />
         </>
+      )}
+    </div>
+  );
+}
+
+const MAX_PENS = 6;
+
+/** Kalem yuvaları: her biri kendi rengini, kalınlığını ve saydamlığını hatırlar. Sağ tık siler. */
+function PenSlots() {
+  const st = useCanvas((s) => s.toolStyle);
+  const set = useCanvas((s) => s.setToolStyle);
+  const pick = (i: number) => {
+    const p = st.pens[i];
+    set({ penIndex: i, penColor: p.color, penSize: p.size, penOpacity: p.opacity, pens: st.pens });
+  };
+  const add = () => {
+    const pens = [...st.pens, { color: st.penColor, size: st.penSize, opacity: st.penOpacity }];
+    set({ pens, penIndex: pens.length - 1 });
+  };
+  const remove = (i: number) => {
+    if (st.pens.length <= 1) return;
+    const pens = st.pens.filter((_, j) => j !== i);
+    const idx = Math.min(i <= st.penIndex ? Math.max(0, st.penIndex - 1) : st.penIndex, pens.length - 1);
+    const p = pens[idx];
+    set({ pens, penIndex: idx, penColor: p.color, penSize: p.size, penOpacity: p.opacity });
+  };
+  return (
+    <div className="prop-group pen-slots">
+      {st.pens.map((p, i) => (
+        <button
+          key={i}
+          className={`chrome-btn prop-btn pen-slot ${st.penIndex === i ? "is-active" : ""}`}
+          title={`Kalem ${i + 1}${st.pens.length > 1 ? " · sağ tık: sil" : ""}`}
+          onClick={() => pick(i)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            remove(i);
+          }}
+        >
+          <PenLine size={13} />
+          <span className="pen-slot-ink" style={{ background: paintSolid(p.color), opacity: Math.max(0.35, p.opacity), height: Math.max(2, Math.min(p.size / 3, 6)) }} />
+        </button>
+      ))}
+      {st.pens.length < MAX_PENS && (
+        <button className="chrome-btn prop-btn" title="Kalem ekle (şu anki ayarların kopyası)" onClick={add}>
+          <Plus size={13} />
+        </button>
       )}
     </div>
   );

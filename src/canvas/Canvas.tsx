@@ -119,9 +119,36 @@ import { BrandLogo } from "../ui/ChromeDefs";
 type Preview =
   | { kind: "pen"; pts: [number, number, number][] }
   | { kind: "rect"; x0: number; y0: number; x1: number; y1: number; shape: string }
+  | { kind: "eraser"; x: number; y: number; r: number }
   | null;
 
-const DRAW_TOOLS = new Set(["pen", "shape", "text", "note", "frame"]);
+const DRAW_TOOLS = new Set(["pen", "eraser", "shape", "text", "note", "frame"]);
+
+/** Silgi: p noktası (tuval koordinatı) r yarıçapında bu kalem çizgisine değiyor mu. */
+function strokeHit(n: StrokeNode, p: { x: number; y: number }, r: number) {
+  const w = n.measured?.width ?? n.width ?? n.data.baseW;
+  const h = n.measured?.height ?? n.height ?? n.data.baseH;
+  const { x, y } = n.position;
+  if (p.x < x - r || p.y < y - r || p.x > x + w + r || p.y > y + h + r) return false;
+  const kx = w / (n.data.baseW || 1);
+  const ky = h / (n.data.baseH || 1);
+  const reach = r + (n.data.size * Math.max(kx, ky)) / 2;
+  const pts = n.data.points;
+  for (let i = 0; i < pts.length; i++) {
+    const ax = x + pts[i][0] * kx;
+    const ay = y + pts[i][1] * ky;
+    const b = pts[i + 1] ?? pts[i];
+    const bx = x + b[0] * kx;
+    const by = y + b[1] * ky;
+    // Noktanın parçaya en yakın uzaklığı
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / len)) : 0;
+    if (Math.hypot(p.x - (ax + t * dx), p.y - (ay + t * dy)) <= reach) return true;
+  }
+  return false;
+}
 
 /** Bir düğümün tuvaldeki kutusu. */
 export const boxOf = (n: Node) => ({
@@ -201,6 +228,54 @@ export function Canvas() {
       const flow = (ev: PointerEvent) => rf.screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
       const start = flow(e);
       const [sx, sy] = local(e);
+
+      if (tool === "eraser") {
+        const r = toolStyle.eraserSize;
+        const erased = new Set<string>();
+        let committed = false;
+        let last = start;
+        const rub = (p: { x: number; y: number }) => {
+          const zoom = rf.getViewport().zoom;
+          const fr = r / zoom;
+          // Hızlı harekette arada boşluk kalmasın: önceki noktadan buraya adım adım.
+          const steps = Math.max(1, Math.ceil(Math.hypot(p.x - last.x, p.y - last.y) / (fr / 2)));
+          const st = useCanvas.getState();
+          const hits: string[] = [];
+          for (const n of st.nodes) {
+            if (n.type !== "stroke" || erased.has(n.id)) continue;
+            for (let i = 1; i <= steps; i++) {
+              const q = { x: last.x + ((p.x - last.x) * i) / steps, y: last.y + ((p.y - last.y) * i) / steps };
+              if (strokeHit(n as StrokeNode, q, fr)) {
+                hits.push(n.id);
+                break;
+              }
+            }
+          }
+          last = p;
+          if (!hits.length) return;
+          if (!committed) {
+            st.commit(); // tek Ctrl+Z ile hepsi geri gelir
+            committed = true;
+          }
+          hits.forEach((id) => erased.add(id));
+          st.setNodes((ns) => ns.filter((n) => !erased.has(n.id)));
+        };
+        setPreview({ kind: "eraser", x: sx, y: sy, r });
+        rub(start);
+        const onMove = (ev: PointerEvent) => {
+          const [lx, ly] = local(ev);
+          setPreview({ kind: "eraser", x: lx, y: ly, r });
+          rub(flow(ev));
+        };
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          setPreview(null);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        return;
+      }
 
       if (tool === "text" || tool === "note") {
         const isNote = tool === "note";
@@ -502,6 +577,13 @@ function DrawPreview({ preview }: { preview: Preview }) {
       </svg>
     );
   }
+  if (preview.kind === "eraser") {
+    return (
+      <svg className="draw-preview">
+        <circle cx={preview.x} cy={preview.y} r={preview.r} fill="rgba(242,242,242,0.08)" stroke="#A3A3A3" strokeWidth={1.2} />
+      </svg>
+    );
+  }
   const { x0, y0, x1, y1, shape } = preview;
   const x = Math.min(x0, x1);
   const y = Math.min(y0, y1);
@@ -527,6 +609,7 @@ function EmptyState() {
       <div className="serif-font empty-sub">bir şey çiz, bir kart ekle ya da bir görsel bırak.</div>
       <div className="empty-keys">
         <span>P kalem</span>
+        <span>E silgi</span>
         <span>S şekil</span>
         <span>T metin</span>
         <span>N not</span>

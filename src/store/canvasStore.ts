@@ -82,16 +82,31 @@ export const useCanvas = create<CanvasState>((set, get) => ({
   nodes: [],
   edges: [],
   tool: "select",
-  toolStyle: {
-    penColor: "#F2F2F2",
-    penSize: 6,
-    penOpacity: 1,
-    shapeKind: "rect",
-    shapeStroke: "#C9C9CC",
-    shapeFill: "transparent",
-    shapeStrokeWidth: 2,
-    ...prefs.toolStyle,
-  },
+  toolStyle: (() => {
+    const base: ToolStyle = {
+      penColor: "#F2F2F2",
+      penSize: 6,
+      penOpacity: 1,
+      pens: [],
+      penIndex: 0,
+      eraserSize: 14,
+      shapeKind: "rect",
+      shapeStroke: "#C9C9CC",
+      shapeFill: "transparent",
+      shapeStrokeWidth: 2,
+      ...prefs.toolStyle,
+    };
+    // Eski kayıtta kalem listesi yok: mevcut kalem + kırmızı + fosforlu ile başla.
+    if (!base.pens?.length)
+      base.pens = [
+        { color: base.penColor, size: base.penSize, opacity: base.penOpacity },
+        { color: "#E5322D", size: 6, opacity: 1 },
+        { color: "#FFE14D", size: 24, opacity: 0.4 },
+      ];
+    base.penIndex = Math.min(Math.max(0, base.penIndex ?? 0), base.pens.length - 1);
+    const p = base.pens[base.penIndex];
+    return { ...base, penColor: p.color, penSize: p.size, penOpacity: p.opacity };
+  })(),
   editingId: null,
   past: [],
   future: [],
@@ -101,7 +116,14 @@ export const useCanvas = create<CanvasState>((set, get) => ({
   setProjectName: (projectName) => set({ projectName }),
   setTheme: (theme) => set({ theme }),
   setTool: (tool) => set({ tool, editingId: null }),
-  setToolStyle: (patch) => set({ toolStyle: { ...get().toolStyle, ...patch } }),
+  setToolStyle: (patch) => {
+    const next = { ...get().toolStyle, ...patch };
+    // Etkin kalemin rengi/kalınlığı değişince o kalem yuvası da güncellenir.
+    if (("penColor" in patch || "penSize" in patch || "penOpacity" in patch) && !("pens" in patch)) {
+      next.pens = next.pens.map((p, i) => (i === next.penIndex ? { color: next.penColor, size: next.penSize, opacity: next.penOpacity } : p));
+    }
+    set({ toolStyle: next });
+  },
   setEditing: (editingId) => set({ editingId }),
 
   commit: () => {

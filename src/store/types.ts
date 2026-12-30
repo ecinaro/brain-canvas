@@ -1,7 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { CardData, CardKind } from "../cards/cardTypes";
 
-export type Tool = "select" | "hand" | "pen" | "shape" | "text" | "note" | "frame";
+export type Tool = "select" | "hand" | "pen" | "eraser" | "shape" | "text" | "note" | "frame";
 export type ShapeKind = "rect" | "ellipse" | "line" | "arrow" | "star";
 export type FontKey = "anton" | "serif" | "arimo";
 export type Align = "left" | "center" | "right";
@@ -70,10 +70,18 @@ export type CardNode = Node<CardData, CardKind>;
 export type CanvasNode = ShapeNode | StrokeNode | TextNode | NoteNode | FrameNode | CardNode;
 export type CanvasEdge = Edge;
 
+/** Kayıtlı bir kalem: kendi rengi, kalınlığı ve saydamlığı. */
+export type PenPreset = { color: string; size: number; opacity: number };
+
 export type ToolStyle = {
+  /** Etkin kalemin değerleri (pens[penIndex] ile aynı tutulur) */
   penColor: string;
   penSize: number;
   penOpacity: number;
+  pens: PenPreset[];
+  penIndex: number;
+  /** Silgi yarıçapı (ekran pikseli) */
+  eraserSize: number;
   shapeKind: ShapeKind;
   shapeStroke: string;
   shapeFill: string;
